@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# env files: never commit real credentials
+.env
+.env.*
+!.env.example
+
+# local archive of the old Next.js version
+_archive/
+
+# Claude Code settings (local only)
+.claude/

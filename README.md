@@ -1,0 +1,49 @@
+# Window cleaning website
+
+React (Vite) front end + Express API + PostgreSQL, all in JavaScript.
+
+Plan and sitemap: [docs/sitemap-and-mvp.md](docs/sitemap-and-mvp.md)
+
+```
+client/   React app (Vite, React Router, Tailwind CSS)
+server/   Express API (pg, helmet, rate limiting) + SQL migrations
+shared/   Content and quote validation used by both (site.js, quote.js)
+```
+
+## Setup
+
+1. `npm install` (from the project root; installs all three workspaces)
+2. Make sure PostgreSQL is running (pgAdmin) and the `window_cleaning` database exists.
+3. `cp server/.env.example server/.env` and put your Postgres password into `DATABASE_URL`.
+4. `npm run db:migrate`
+5. `npm run dev`, then open http://localhost:5173
+   - React dev server: port 5173 (forwards `/api` requests to Express)
+   - Express API: port 4000
+
+## Scripts (run from the project root)
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Runs the API and the React dev server together |
+| `npm run build` | Builds the React app into `client/dist` (also regenerates `sitemap.xml`) |
+| `npm start` | Production: Express serves the API and the built React app on one port |
+| `npm run db:migrate` | Applies new SQL files in `server/migrations` |
+| `npm run lint` | Lints the React app |
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/health` | `{ ok, database }` |
+| `POST` | `/api/quotes` | Saves a quote request. 201 on success, 400 with `{ message, errors }` when fields are invalid. Limited to 10 per IP per 15 minutes. |
+
+## Where things live
+
+- `shared/site.js`: business details, services, cities, FAQs. **Every `TODO` must be confirmed before launch.**
+- `shared/quote.js`: quote validation (Zod), including the Ontario postal-code check. The browser uses it for instant feedback; the API uses it again before saving.
+- `client/src/pages/`: one file per page. `client/src/router.jsx` lists the URLs.
+- `server/src/routes/quotes.js`: quote endpoint. `server/migrations/`: database changes, applied in name order.
+
+## Adding a database change
+
+Add a new file such as `server/migrations/002_add_photos.sql`, then run `npm run db:migrate`. Never edit a migration that has already run.

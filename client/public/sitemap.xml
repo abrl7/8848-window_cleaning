@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.example.com/</loc></url>
+  <url><loc>https://www.example.com/services</loc></url>
+  <url><loc>https://www.example.com/service-areas</loc></url>
+  <url><loc>https://www.example.com/quote</loc></url>
+  <url><loc>https://www.example.com/about</loc></url>
+  <url><loc>https://www.example.com/faq</loc></url>
+  <url><loc>https://www.example.com/contact</loc></url>
+  <url><loc>https://www.example.com/privacy-policy</loc></url>
+  <url><loc>https://www.example.com/services/residential-window-cleaning</loc></url>
+  <url><loc>https://www.example.com/services/commercial-window-cleaning</loc></url>
+  <url><loc>https://www.example.com/services/high-rise-window-cleaning</loc></url>
+  <url><loc>https://www.example.com/services/post-construction-cleaning</loc></url>
+  <url><loc>https://www.example.com/services/eavestrough-cleaning</loc></url>
+  <url><loc>https://www.example.com/services/pressure-washing</loc></url>
+  <url><loc>https://www.example.com/service-areas/toronto</loc></url>
+  <url><loc>https://www.example.com/service-areas/mississauga</loc></url>
+  <url><loc>https://www.example.com/service-areas/brampton</loc></url>
+  <url><loc>https://www.example.com/service-areas/vaughan</loc></url>
+  <url><loc>https://www.example.com/service-areas/oakville</loc></url>
+</urlset>
