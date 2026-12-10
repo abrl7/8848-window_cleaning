@@ -29,6 +29,14 @@ shared/   Content and quote validation used by both (site.js, quote.js)
 | `npm start` | Production: Express serves the API and the built React app on one port |
 | `npm run db:migrate` | Applies new SQL files in `server/migrations` |
 | `npm run lint` | Lints the React app |
+| `npm test` | Runs the server tests (Node's built-in test runner) |
+
+## Email
+
+After each quote is saved, the API emails the business (all details, Reply-To set to the customer) and sends the customer a short confirmation. Code: `server/src/email/`.
+
+- **Development:** leave `RESEND_API_KEY` empty and emails are printed in the terminal instead of being sent.
+- **Production:** set `RESEND_API_KEY`, `EMAIL_FROM` (an address on a domain verified in Resend) and `BUSINESS_EMAIL` in `server/.env`.
 
 ## API
 

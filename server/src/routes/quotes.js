@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { fieldErrors, quoteSchema } from "@site/shared/quote.js";
 import { site } from "@site/shared/site.js";
 import { pool } from "../db.js";
+import { notifyNewQuote } from "../email/notify.js";
 
 export const quotesRouter = Router();
 
@@ -60,8 +61,11 @@ quotesRouter.post("/", limiter, async (req, res) => {
         q.consent,
       ],
     );
-    // TODO: email the business and send the customer a confirmation (e.g. Resend).
-    return res.status(201).json({ ok: true, id: rows[0].id });
+    const id = rows[0].id;
+    // Not awaited on purpose: the customer gets their answer right away while the
+    // emails go out in the background. notifyNewQuote never throws.
+    notifyNewQuote(q, id);
+    return res.status(201).json({ ok: true, id });
   } catch (err) {
     console.error("Failed to save quote request", err);
     return res
