@@ -24,6 +24,9 @@ New chapters are added as we build each feature.
 | 16 | [Authorization: deny by default, and mass assignment](#16-authorization-deny-by-default-and-mass-assignment) | Step 3: Dashboard |
 | 17 | [Pagination and filtering](#17-pagination-and-filtering) | Step 3: Dashboard |
 | 18 | [Defence in depth: database constraints and indexes](#18-defence-in-depth-database-constraints-and-indexes) | Step 3: Dashboard |
+| 19 | [File uploads: how they travel and why limits matter](#19-file-uploads-how-they-travel-and-why-limits-matter) | Step 4: Photo uploads |
+| 20 | [Never trust a file](#20-never-trust-a-file) | Step 4: Photo uploads |
+| 21 | [Storing and serving private files](#21-storing-and-serving-private-files) | Step 4: Photo uploads |
 | — | [Glossary](#glossary) | |
 
 ---
@@ -578,6 +581,126 @@ Indexes speed up reads but slightly slow down writes and use disk, so add them f
 
 ---
 
+## 19. File uploads: how they travel and why limits matter
+
+**The idea.** JSON can't carry files. Forms with files are sent as **`multipart/form-data`**: the body is split into *parts*, each with its own headers: some are text fields, some are files.
+
+```js
+// client/src/pages/Quote.jsx
+const body = new FormData();
+body.append("data", JSON.stringify(data));          // the answers, as JSON in one text part
+photos.forEach((file) => body.append("photos", file)); // each photo is a file part
+await fetch("/api/quotes", { method: "POST", body }); // no Content-Type: the browser adds it with the "boundary"
+```
+
+**Decision: multer** to read multipart on the server. It's the standard Express choice. Alternatives: `busboy` (what multer uses underneath, lower level) or `formidable`.
+
+**Limits are the most important part.** Without them, one request could send gigabytes and fill your memory or disk. [server/src/uploads/receive.js](../server/src/uploads/receive.js):
+
+```js
+multer({
+  storage: multer.memoryStorage(),  // keep files in memory until checked; nothing touches disk yet
+  limits: { files: 5, fileSize: 8 * 1024 * 1024, fields: 5, fieldSize: 100 * 1024, parts: 10 },
+})
+```
+
+Worst case per request: 5 × 8 MB = 40 MB of memory. Together with the rate limit (10 requests per 15 minutes per IP), that's acceptable for us. A busier site would stream uploads to disk or straight to cloud storage instead of holding them in memory.
+
+**Order matters:** `quotesRouter.post("/", limiter, receivePhotos, handler)`. The rate limiter runs *first*, so a blocked client can't make us read their upload.
+
+**The browser checks too** ([PhotoPicker.jsx](../client/src/components/PhotoPicker.jsx)): size, count, "is it an image". That's only for friendly messages; anyone can bypass it.
+
+**Check yourself**
+1. Why can't we send photos inside our JSON body?
+2. What could happen without `fileSize` and `files` limits?
+
+---
+
+## 20. Never trust a file
+
+An uploaded file is user input, just bigger and harder to inspect. Everything about it can lie:
+
+| What the browser sends | Can it lie? | What we do |
+|---|---|---|
+| File name `photo.jpg` | Yes: it could be `../../server/.env` | Ignore it. We name files ourselves with a random UUID |
+| Type `image/jpeg` | Yes: it's just a label | Ignore it. Look at the actual bytes |
+| The bytes | Could be a script, a PDF, a "bomb" | Decode them as an image and **re-encode** |
+
+**Decision: re-encode every photo with `sharp`.** [server/src/uploads/process.js](../server/src/uploads/process.js)
+
+```js
+image = sharp(buffer, { limitInputPixels: 50_000_000, failOn: "error" });
+const { format } = await image.metadata();               // judged by the content, not the name
+if (!ALLOWED_FORMATS.has(format)) throw new PhotoError(); // jpeg, png, webp, heif only
+
+await image.rotate()                                      // keep "which way is up"
+  .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
+  .jpeg({ quality: 82, mozjpeg: true })                   // a brand-new JPEG: only the pixels survive
+  .toBuffer();
+```
+
+Re-encoding does several jobs at once:
+- **Proves it's an image.** A text file renamed `.jpg` fails to decode. (Tested.)
+- **Blocks SVG.** SVG is a text format that can contain `<script>`. If we served one, the script could run on our domain. Not on the allow-list. (Tested.)
+- **Removes metadata (EXIF).** Phone photos often contain the **GPS location** where they were taken: the customer's home address, embedded in the file. sharp drops it by default. (Tested: input had GPS, output has no EXIF.) This is also a privacy (PIPEDA) win: don't keep personal data you don't need.
+- **Drops hidden extras.** Files can carry other data after the image ("polyglot" files). Only pixels come out.
+- **Smaller files.** A 5 MB phone photo becomes about 300 KB at 2000 px: plenty for quoting.
+
+**Decompression bombs.** A PNG of 100 million black pixels compresses to about 100 KB, but opening it needs about 300 MB of memory. A few of those at once could crash the server. `limitInputPixels: 50_000_000` makes sharp refuse before decoding. (Tested with a 97 KB, 10,000 × 10,000 file.)
+
+**Check yourself**
+1. Why don't we trust the `Content-Type` the browser sends with a file?
+2. What private information can be hidden inside a phone photo?
+3. Why is SVG dangerous when other images aren't?
+
+---
+
+## 21. Storing and serving private files
+
+**Where do the files go?**
+
+| Option | Good | Bad |
+|---|---|---|
+| **Local disk** (what we use now) | simplest, free, fast | many hosts wipe the disk on every deploy; doesn't work with 2+ servers |
+| **Cloud storage** (S3, Cloudflare R2) | durable, cheap, scales | an account, keys and one more service |
+| **In Postgres** (`bytea` column) | one backup covers everything | makes the database big and slow to back up |
+
+We use local disk for development, **behind a small module** ([storage.js](../server/src/uploads/storage.js)) with just `savePhoto`, `deletePhoto` and `photoPath`. When we deploy (step 6), we can switch to R2/S3 by changing only that file. Hiding a decision behind a small interface like this keeps it cheap to change later.
+
+**Never let the user choose the path.** File names are `<random uuid>.jpg`, made by us. The UUID comes from our database row, not the URL. We tested `../../../.env` as an upload name (ignored) and `..%2F..%2F.env` in the URL (404). Writes use `flag: "wx"`, so a file is never overwritten.
+
+**Keep the database and the disk in step.** A quote with photos is saved like this:
+1. Check and clean every photo first (no files written yet).
+2. Write the files.
+3. In **one transaction**, insert the quote and its photo rows.
+4. If anything fails: roll back, and delete the files we just wrote.
+
+So we never end up with half a quote, or orphan files nobody can find.
+
+**Private files need an authorization check on every request.** Customer photos show people's homes, so they are **never** in a public folder. They're served only by an admin route:
+
+```js
+// server/src/routes/admin-quotes.js: behind requireAdmin (deny by default)
+const { rows } = await pool.query(
+  "select id from quote_photos where id = $1 and quote_id = $2",   // must belong to THIS quote
+  [photoId.data, id.data]);
+if (!rows[0]) return res.status(404).json({ message: "Photo not found." });
+res.sendFile(photoPath(rows[0].id), { headers: { "Content-Type": "image/jpeg", ... } });
+```
+
+The `and quote_id = $2` check prevents **IDOR** (chapter 16): a photo id with the wrong quote number gives 404. We also set `Content-Type` ourselves, and helmet adds `X-Content-Type-Options: nosniff`, so browsers never guess the type.
+
+**Photos aren't emailed.** The business alert only says "2 attached. View them in the admin dashboard." Email is a less safe place for private images, since emails get forwarded and are stored on many servers.
+
+**A real hole we found in this step.** Vite's dev server would serve *any* file in the project folder at `/@fs/...`, including uploaded photos and server code. It's only reachable from your own computer and isn't used in production, but we closed it with an **allow-list** in [client/vite.config.js](../client/vite.config.js) (`server.fs.allow`). Afterwards: 403. Lesson: check what your *tools* expose, not just your own code.
+
+**Check yourself**
+1. Why might local disk storage lose photos after deploying to a host like Render?
+2. In what order do we write files and database rows, and why?
+3. What does `and quote_id = $2` protect against?
+
+---
+
 ## Glossary
 
 - **API:** the URLs your server answers (for example `POST /api/quotes`).
@@ -585,14 +708,18 @@ Indexes speed up reads but slightly slow down writes and use disk, so add them f
 - **CSRF:** another site tricking your browser into sending a request with your cookies.
 - **Endpoint / route:** one method + URL the server handles.
 - **Environment variable:** a setting given to the program from outside its code.
+- **EXIF:** metadata inside photos (camera, date, often GPS location).
 - **Hash:** one-way fingerprint of data. **Salt:** random data mixed in before hashing.
 - **HttpOnly / Secure / SameSite:** cookie flags (chapter 13).
 - **Index:** a lookup structure that lets the database find rows without reading the whole table.
+- **Decompression bomb:** a small file that needs enormous memory to open.
 - **Idempotent:** safe to run more than once with the same result (our migrations).
+- **Multipart/form-data:** the request format for forms that include files.
 - **Mass assignment:** saving whatever fields a request sends, including ones it shouldn't change.
 - **Middleware:** a function a request passes through in Express.
 - **Migration:** a numbered, recorded change to the database structure.
 - **OWASP:** a non-profit that publishes widely used web security guidance (the "OWASP Top 10").
+- **Path traversal:** using `../` in a name to reach files outside the intended folder.
 - **Pagination:** returning a large list one page at a time.
 - **Parameterized query:** SQL with `$1` placeholders and values sent separately.
 - **REST:** API style where URLs name things and HTTP methods say what to do.

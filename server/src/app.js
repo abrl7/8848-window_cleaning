@@ -13,7 +13,14 @@ export function createApp() {
 
   app.disable("x-powered-by");
   if (isProd) app.set("trust proxy", 1); // so rate limiting sees the real client IP behind a host's proxy
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        // blob: lets the quote form preview the photos a visitor picked, before they're sent.
+        directives: { "img-src": ["'self'", "data:", "blob:"] },
+      },
+    }),
+  );
   app.use(express.json({ limit: "20kb" }));
 
   app.get("/api/health", async (_req, res) => {

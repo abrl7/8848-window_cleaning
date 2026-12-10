@@ -28,6 +28,9 @@ export const quoteListQuery = z.object({
 // The :id in /api/admin/quotes/:id
 export const quoteIdParam = z.coerce.number().int().positive().max(2_147_483_647);
 
+// The :photoId in /api/admin/quotes/:id/photos/:photoId (photo ids are random UUIDs).
+export const photoIdParam = z.uuid();
+
 // Body for changing a quote's status.
 export const quoteStatusUpdate = z.object({
   status: z.enum(statusValues, { error: "Pick a status from the list." }),

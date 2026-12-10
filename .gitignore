@@ -13,3 +13,6 @@ _archive/
 
 # Claude Code settings (local only)
 .claude/
+
+# customer photos uploaded in development (private data)
+server/uploads/

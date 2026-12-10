@@ -6,10 +6,10 @@ import { customerConfirmationEmail, quoteAlertEmail } from "./templates.js";
  * Send both emails for a new quote. Never throws: the quote is already saved,
  * so an email problem must not turn into an error for the customer.
  */
-export async function notifyNewQuote(quote, id) {
+export async function notifyNewQuote(quote, id, photoCount = 0) {
   const results = await Promise.allSettled([
     // Reply-To is the customer, so the owner can just hit "Reply".
-    sendEmail({ to: config.email.businessTo, replyTo: quote.email, ...quoteAlertEmail(quote, id) }),
+    sendEmail({ to: config.email.businessTo, replyTo: quote.email, ...quoteAlertEmail(quote, id, photoCount) }),
     sendEmail({ to: quote.email, ...customerConfirmationEmail(quote) }),
   ]);
 

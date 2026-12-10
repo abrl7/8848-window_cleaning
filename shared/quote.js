@@ -92,3 +92,11 @@ export function fieldErrors(zodError) {
   }
   return errors;
 }
+
+// Photo upload rules. The browser uses them for friendly messages; the server enforces them.
+export const photoRules = {
+  maxFiles: 5,
+  maxBytes: 8 * 1024 * 1024, // 8 MB per photo (a phone photo is usually 2–5 MB)
+  // What the file picker offers. The server ignores this and checks the actual file contents.
+  accept: "image/jpeg,image/png,image/webp,image/heic,image/heif",
+};

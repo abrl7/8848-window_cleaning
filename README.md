@@ -48,12 +48,13 @@ Sign in at `/admin` to see quote requests, filter them by status and update each
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/health` | `{ ok, database }` |
-| `POST` | `/api/quotes` | Saves a quote request. 201 on success, 400 with `{ message, errors }` when fields are invalid. Limited to 10 per IP per 15 minutes. |
+| `POST` | `/api/quotes` | Saves a quote request: `multipart/form-data` with a `data` field (JSON answers) and up to 5 `photos` (8 MB each; JPG, PNG, WebP). Photos are re-encoded and stripped of metadata. 201 on success, 400 with `{ message, errors }` when invalid. Limited to 10 per IP per 15 minutes. |
 | `POST` | `/api/admin/login` | `{ email, password }` → sets the session cookie. 401 on wrong login; 5 failed tries per IP per 15 minutes. |
 | `POST` | `/api/admin/logout` | Ends the session. |
 | `GET` | `/api/admin/me` | The signed-in admin, or 401. |
 | `GET` | `/api/admin/quotes?status=&page=` | 20 quotes per page, newest first, plus counts per status. Admin only. |
 | `GET` | `/api/admin/quotes/:id` | One quote with every field. Admin only. |
+| `GET` | `/api/admin/quotes/:id/photos/:photoId` | One customer photo (JPEG). Admin only. |
 | `PATCH` | `/api/admin/quotes/:id` | `{ status }`: new, contacted, quoted, won or lost. Admin only. |
 
 ## Where things live
@@ -63,6 +64,7 @@ Sign in at `/admin` to see quote requests, filter them by status and update each
 - `shared/site.js`: business details, services, cities, FAQs. **Every `TODO` must be confirmed before launch.**
 - `shared/quote.js`: quote validation (Zod), including the Ontario postal-code check. The browser uses it for instant feedback; the API uses it again before saving.
 - `client/src/pages/`: one file per page. `client/src/router.jsx` lists the URLs.
+- `server/src/uploads/`: photo upload checks, re-encoding and storage. Photos are saved in `server/uploads/` (gitignored, private; set `UPLOADS_DIR` to change).
 - `server/src/routes/quotes.js`: quote endpoint. `server/migrations/`: database changes, applied in name order.
 
 ## Adding a database change

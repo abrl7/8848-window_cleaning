@@ -17,7 +17,7 @@ const serviceName = (slug) => services.find((s) => s.slug === slug)?.name ?? slu
 const scopeLabel = { outside: "Outside only", inside: "Inside only", both: "Inside and outside" };
 
 /** Alert to the business: every detail, so the owner can quote without opening anything else. */
-export function quoteAlertEmail(q, id) {
+export function quoteAlertEmail(q, id, photoCount = 0) {
   const rows = [
     ["Services", q.services.map(serviceName).join(", ")],
     ["Inside/outside", scopeLabel[q.scope]],
@@ -30,6 +30,8 @@ export function quoteAlertEmail(q, id) {
     ["Email", q.email],
     ["Contact by", q.contactMethod],
     ["Notes", q.notes || "None"],
+    // Photos are private, so they stay behind the admin login instead of going out by email.
+    ["Photos", photoCount ? `${photoCount} attached. View them in the admin dashboard.` : "None"],
   ];
 
   const text = [`New quote request #${id}`, "", ...rows.map(([k, v]) => `${k}: ${v}`)].join("\n");

@@ -14,6 +14,7 @@ import {
 } from "@site/shared/quote.js";
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import PhotoPicker from "../components/PhotoPicker.jsx";
 
 const inputClass =
   "mt-1.5 block w-full rounded-sm border border-ink/25 bg-white px-3 py-2.5 aria-invalid:border-red-600 focus:border-ink focus:outline-none";
@@ -28,6 +29,7 @@ export default function Quote() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [photos, setPhotos] = useState([]);
 
   function showProblem(msg, fields = {}) {
     setMessage(msg);
@@ -49,19 +51,20 @@ export default function Quote() {
 
     setPending(true);
     try {
-      const res = await fetch("/api/quotes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
+      // multipart/form-data: the answers as JSON in one field, plus the photo files.
+      // (No Content-Type header: the browser sets it, including the boundary between parts.)
+      const body = new FormData();
+      body.append("data", JSON.stringify(data));
+      photos.forEach((file) => body.append("photos", file));
+      const res = await fetch("/api/quotes", { method: "POST", body });
       if (res.ok) {
         navigate("/quote/thanks");
         return;
       }
-      const body = await res.json().catch(() => ({}));
+      const result = await res.json().catch(() => ({}));
       showProblem(
-        body.message ?? `We couldn't send your request. Please try again, or call us at ${site.phone}.`,
-        body.errors ?? {},
+        result.message ?? `We couldn't send your request. Please try again, or call us at ${site.phone}.`,
+        result.errors ?? {},
       );
     } catch {
       showProblem(`We couldn't reach our server. Check your connection and try again, or call us at ${site.phone}.`);
@@ -221,6 +224,7 @@ export default function Quote() {
                 className={inputClass}
               />
             </Field>
+            <PhotoPicker files={photos} onChange={setPhotos} error={e.photos} />
           </Step>
 
           <Step n={4} title="How do we reach you?">

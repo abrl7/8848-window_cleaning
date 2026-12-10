@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { site } from "@site/shared/site.js";
 import Seo from "../../components/Seo.jsx";
 import Logo from "../../components/Logo.jsx";
@@ -36,7 +36,7 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-glass px-5 font-sans antialiased">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-glass px-5 font-sans antialiased">
       <Seo title="Admin sign in" noindex />
       <div className="w-full max-w-sm border-t-[6px] border-ink bg-white p-8 shadow-sm">
         <div className="flex items-center gap-2 font-semibold">
@@ -72,6 +72,9 @@ export default function AdminLogin() {
           </button>
         </form>
       </div>
+      <Link to="/" className="mt-6 text-sm font-semibold text-ink underline hover:text-slate">
+        ← Back to the website
+      </Link>
     </main>
   );
 }

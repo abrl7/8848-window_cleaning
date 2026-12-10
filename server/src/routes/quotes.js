@@ -1,9 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { fieldErrors, quoteSchema } from "@site/shared/quote.js";
 import { site } from "@site/shared/site.js";
 import { pool } from "../db.js";
 import { notifyNewQuote } from "../email/notify.js";
+import { receivePhotos } from "../uploads/receive.js";
+import { PhotoError, processPhoto } from "../uploads/process.js";
+import { deletePhoto, savePhoto } from "../uploads/storage.js";
 
 export const quotesRouter = Router();
 
@@ -16,8 +20,18 @@ const limiter = rateLimit({
   message: { message: `Too many requests. Please wait a few minutes, or call us at ${site.phone}.` },
 });
 
-quotesRouter.post("/", limiter, async (req, res) => {
-  const body = req.body ?? {};
+// The form is sent as multipart/form-data: a "data" field holding the answers as JSON,
+// plus up to 5 "photos" files. (Plain JSON without photos still works too.)
+// The rate limiter runs first, so a blocked client can't even make us read their upload.
+quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
+  let body = req.body ?? {};
+  if (req.is("multipart/form-data")) {
+    try {
+      body = JSON.parse(body.data ?? "{}");
+    } catch {
+      return res.status(400).json({ message: "Invalid request body." });
+    }
+  }
 
   // Honeypot: real people never fill this hidden field. Pretend it worked.
   if (body.company_website) {
@@ -31,10 +45,29 @@ quotesRouter.post("/", limiter, async (req, res) => {
       errors: fieldErrors(parsed.error),
     });
   }
-
   const q = parsed.data;
+
+  // Check and clean every photo before saving anything. One at a time keeps memory use low.
+  const photos = [];
   try {
-    const { rows } = await pool.query(
+    for (const file of req.files ?? []) {
+      photos.push({ id: randomUUID(), ...(await processPhoto(file.buffer)) });
+    }
+  } catch (err) {
+    if (err instanceof PhotoError) {
+      return res.status(400).json({ message: err.message, errors: { photos: err.message } });
+    }
+    throw err;
+  }
+
+  const client = await pool.connect();
+  try {
+    // Files first, then the database rows in one transaction: either the quote and all
+    // its photos are saved, or nothing is (and the files are removed again below).
+    for (const photo of photos) await savePhoto(photo.id, photo.data);
+
+    await client.query("begin");
+    const { rows } = await client.query(
       `insert into quote_requests
         (services, property_type, storeys, window_count, scope, extras,
          address, city, postal_code, preferred_date, preferred_time,
@@ -62,14 +95,26 @@ quotesRouter.post("/", limiter, async (req, res) => {
       ],
     );
     const id = rows[0].id;
+    for (const photo of photos) {
+      await client.query(
+        "insert into quote_photos (id, quote_id, width, height, size_bytes) values ($1, $2, $3, $4, $5)",
+        [photo.id, id, photo.width, photo.height, photo.size],
+      );
+    }
+    await client.query("commit");
+
     // Not awaited on purpose: the customer gets their answer right away while the
     // emails go out in the background. notifyNewQuote never throws.
-    notifyNewQuote(q, id);
+    notifyNewQuote(q, id, photos.length);
     return res.status(201).json({ ok: true, id });
   } catch (err) {
+    await client.query("rollback").catch(() => {});
+    await Promise.all(photos.map((p) => deletePhoto(p.id)));
     console.error("Failed to save quote request", err);
     return res
       .status(500)
       .json({ message: `We couldn't send your request. Please try again, or call us at ${site.phone}.` });
+  } finally {
+    client.release();
   }
 });

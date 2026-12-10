@@ -4,6 +4,7 @@ import { quoteStatuses } from "@site/shared/admin.js";
 import { scopes } from "@site/shared/quote.js";
 import { services } from "@site/shared/site.js";
 import StatusBadge from "./StatusBadge.jsx";
+import PhotoViewer from "./PhotoViewer.jsx";
 import { formatDateTime, useAdminApi } from "./api.js";
 
 const serviceName = (slug) => services.find((s) => s.slug === slug)?.name ?? slug;
@@ -13,6 +14,8 @@ export default function AdminQuoteDetail() {
   const { id } = useParams();
   const api = useAdminApi();
   const [quote, setQuote] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [viewing, setViewing] = useState(null); // index of the photo shown full size, or null
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -20,7 +23,11 @@ export default function AdminQuoteDetail() {
   useEffect(() => {
     let cancelled = false;
     api(`/quotes/${encodeURIComponent(id)}`)
-      .then((d) => !cancelled && setQuote(d.quote))
+      .then((d) => {
+        if (cancelled) return;
+        setQuote(d.quote);
+        setPhotos(d.photos);
+      })
       .catch((e) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
@@ -57,6 +64,8 @@ export default function AdminQuoteDetail() {
     );
   }
 
+  const photoSrc = (p) => `/api/admin/quotes/${quote.id}/photos/${p.id}`;
+
   // React escapes everything we render here, so text the customer typed can't inject HTML.
   const rows = [
     ["Services", quote.services.map(serviceName).join(", ")],
@@ -89,6 +98,30 @@ export default function AdminQuoteDetail() {
               </div>
             ))}
           </dl>
+
+          {photos.length > 0 && (
+            <>
+              <h2 className="mt-8 font-semibold">Photos ({photos.length})</h2>
+              {/* Served by an admin-only API route; the session cookie is sent with these image requests. */}
+              <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photos.map((p, i) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => setViewing(i)} className="block w-full" aria-label={`View customer photo ${i + 1} full size`}>
+                      <img
+                        src={photoSrc(p)}
+                        alt={`Customer photo ${i + 1}`}
+                        width={p.width}
+                        height={p.height}
+                        loading="lazy"
+                        className="aspect-square w-full cursor-zoom-in rounded-sm border border-ink/10 object-cover hover:opacity-90"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <PhotoViewer photos={photos} index={viewing} srcFor={photoSrc} onChange={setViewing} onClose={() => setViewing(null)} />
+            </>
+          )}
         </section>
 
         <div className="space-y-6">
