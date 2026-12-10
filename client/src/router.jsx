@@ -13,12 +13,21 @@ import Contact from "./pages/Contact.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import AdminLogin from "./pages/admin/AdminLogin.jsx";
-import AdminHome from "./pages/admin/AdminHome.jsx";
+import AdminLayout from "./pages/admin/AdminLayout.jsx";
+import AdminQuotes from "./pages/admin/AdminQuotes.jsx";
+import AdminQuoteDetail from "./pages/admin/AdminQuoteDetail.jsx";
 
 export const router = createBrowserRouter([
   // Admin pages have their own simple layout (no public header or footer).
   { path: "/admin/login", element: <AdminLogin /> },
-  { path: "/admin", element: <AdminHome /> },
+  {
+    path: "/admin",
+    element: <AdminLayout />,
+    children: [
+      { index: true, element: <AdminQuotes /> },
+      { path: "quotes/:id", element: <AdminQuoteDetail /> },
+    ],
+  },
   {
     element: <Layout />,
     children: [

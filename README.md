@@ -41,7 +41,7 @@ After each quote is saved, the API emails the business (all details, Reply-To se
 
 ## Admin
 
-Sign in at `/admin`. There's no public sign-up: create the first account with `npm run admin:create` (after `npm run db:migrate`). Passwords are stored as scrypt hashes; sessions last 12 hours in an HttpOnly cookie.
+Sign in at `/admin` to see quote requests, filter them by status and update each one. There's no public sign-up: create the first account with `npm run admin:create` (after `npm run db:migrate`). Passwords are stored as scrypt hashes; sessions last 12 hours in an HttpOnly cookie.
 
 ## API
 
@@ -52,6 +52,9 @@ Sign in at `/admin`. There's no public sign-up: create the first account with `n
 | `POST` | `/api/admin/login` | `{ email, password }` → sets the session cookie. 401 on wrong login; 5 failed tries per IP per 15 minutes. |
 | `POST` | `/api/admin/logout` | Ends the session. |
 | `GET` | `/api/admin/me` | The signed-in admin, or 401. |
+| `GET` | `/api/admin/quotes?status=&page=` | 20 quotes per page, newest first, plus counts per status. Admin only. |
+| `GET` | `/api/admin/quotes/:id` | One quote with every field. Admin only. |
+| `PATCH` | `/api/admin/quotes/:id` | `{ status }`: new, contacted, quoted, won or lost. Admin only. |
 
 ## Where things live
 

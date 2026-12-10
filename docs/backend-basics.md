@@ -20,6 +20,10 @@ New chapters are added as we build each feature.
 | 12 | [Authentication part 1: storing passwords](#12-authentication-part-1-storing-passwords) | Step 2: Admin login |
 | 13 | [Authentication part 2: sessions and cookies](#13-authentication-part-2-sessions-and-cookies) | Step 2: Admin login |
 | 14 | [Protecting routes and common login attacks](#14-protecting-routes-and-common-login-attacks) | Step 2: Admin login |
+| 15 | [Designing an API: REST, methods and URLs](#15-designing-an-api-rest-methods-and-urls) | Step 3: Dashboard |
+| 16 | [Authorization: deny by default, and mass assignment](#16-authorization-deny-by-default-and-mass-assignment) | Step 3: Dashboard |
+| 17 | [Pagination and filtering](#17-pagination-and-filtering) | Step 3: Dashboard |
+| 18 | [Defence in depth: database constraints and indexes](#18-defence-in-depth-database-constraints-and-indexes) | Step 3: Dashboard |
 | — | [Glossary](#glossary) | |
 
 ---
@@ -442,6 +446,138 @@ Also: `/admin` is listed in `robots.txt` and the pages are `noindex`, so search 
 
 ---
 
+## 15. Designing an API: REST, methods and URLs
+
+**The idea.** A common, predictable way to design an API is **REST**: URLs name *things* (resources), and the HTTP **method** says what to do with them.
+
+| Method | Meaning | Our dashboard |
+|---|---|---|
+| `GET` | read (never changes anything) | `GET /api/admin/quotes`: the list. `GET /api/admin/quotes/7`: one quote |
+| `POST` | create / do an action | `POST /api/quotes`: new quote. `POST /api/admin/login` |
+| `PATCH` | change *part* of a thing | `PATCH /api/admin/quotes/7` with `{ "status": "won" }` |
+| `PUT` | replace the whole thing | (not used) |
+| `DELETE` | remove it | (not used: we keep quotes, "lost" is a status) |
+
+Three parts of a request carry data, and each must be validated:
+- **Path parameter:** `/quotes/:id`, so `req.params.id`.
+- **Query string:** `?status=new&page=2`, so `req.query`. Use it for filters, sorting and pages.
+- **Body:** JSON, so `req.body`. Use it for the data being saved.
+
+**Rule:** a `GET` must never change data. Browsers, link previews and crawlers fetch GET URLs freely.
+
+**In our project:** [server/src/routes/admin-quotes.js](../server/src/routes/admin-quotes.js)
+
+**Decision: no DELETE endpoint.** Deleted customer requests can't be recovered, and a mistaken click would lose a lead. Marking a quote "lost" keeps the history. (PIPEDA does require deleting personal data you no longer need, so a cleanup feature for old quotes is a good idea later.)
+
+**Check yourself**
+1. Why is `GET /api/admin/quotes/7/delete` a bad design?
+2. Where would you put a "sort by city" option: path, query or body?
+
+---
+
+## 16. Authorization: deny by default, and mass assignment
+
+**Deny by default.** Instead of remembering to add `requireAdmin` to each route, put it on the *whole router*. Any route added to that file later is protected automatically: forgetting is no longer possible.
+
+```js
+// server/src/routes/admin-quotes.js
+export const adminQuotesRouter = Router();
+adminQuotesRouter.use(requireAdmin);    // every route below needs a signed-in admin
+adminQuotesRouter.get("/", ...);
+adminQuotesRouter.get("/:id", ...);
+adminQuotesRouter.patch("/:id", ...);
+```
+
+We tested this: all three routes return `401` without a session cookie.
+
+**Mass assignment.** A tempting shortcut is copying the whole request body into the database ("update every field they sent"). Then anyone can send extra fields such as `{ "status": "won", "email": "attacker@evil.com" }` and change columns you never meant to be editable. Defence: **name exactly which fields can change.**
+
+```js
+const body = quoteStatusUpdate.safeParse(req.body);   // Zod keeps only { status }, extra keys dropped
+await pool.query("update quote_requests set status = $1, updated_at = now() where id = $2 returning *",
+  [body.data.status, id.data]);
+```
+
+We tested this too: sending `name: "HACKED"` changed only the status.
+
+**Related: IDOR** (Insecure Direct Object Reference) means changing `/quotes/7` to `/quotes/8` and seeing someone else's data. Here every admin is allowed to see every quote, so it isn't a risk *yet*. If we ever add customer accounts, each query must also check ownership: `where id = $1 and customer_id = $2`.
+
+**Check yourself**
+1. Why is `router.use(requireAdmin)` safer than adding it to each route?
+2. What's mass assignment, and what line of our code prevents it?
+
+---
+
+## 17. Pagination and filtering
+
+**The idea.** Never return a whole table: it gets slower every month and can crash the browser. Return one **page** at a time.
+
+**Decision: offset pagination** (`limit 20 offset 40` = page 3).
+
+| | Offset (what we use) | Keyset / cursor |
+|---|---|---|
+| How | skip N rows | "rows older than the last one I saw" |
+| Jump to page 7 | easy | not possible |
+| Speed on huge tables | slows down (must skip rows) | stays fast |
+| Good for | admin lists, thousands of rows | infinite scroll, millions of rows |
+
+A window cleaning business will have thousands of quotes, not millions, so offset is simpler and fine.
+
+```js
+const { rows } = await pool.query(
+  `select ${listColumns} from quote_requests
+    where ($1::text is null or status = $1)       -- filter only if a status was given
+    order by created_at desc, id desc             -- id breaks ties, so the order is stable
+    limit $2 offset $3`,
+  [status ?? null, PAGE_SIZE, (page - 1) * PAGE_SIZE]);
+```
+
+Things worth noticing:
+- **Validate query strings like any other input.** Everything in a URL is text, so `z.coerce.number()` turns `"2"` into `2`, and `.min(1)` rejects `page=-1`. `?status=new' or 1=1--` is rejected with `400` before it ever reaches SQL ([shared/admin.js](../shared/admin.js)).
+- **Bad ids return 404, not 500.** Without validation, `/quotes/abc` would reach Postgres, fail, and look like a server crash.
+- **The list returns only the columns it shows** (no email, phone, notes). Send less personal data over the wire when you don't need it.
+- **The filter and page live in the URL** (`/admin?status=new&page=2`), so refresh and the Back button keep your place, and you can bookmark "new quotes".
+- `ORDER BY` columns **can't** use `$1` placeholders. If we ever let users pick the sort column, map their choice through an allow-list: `{ newest: "created_at desc", city: "city asc" }[choice]`.
+
+**Check yourself**
+1. Why add `id desc` after `created_at desc`?
+2. What would happen with `limit 20 offset ${req.query.page}` (no validation)?
+
+---
+
+## 18. Defence in depth: database constraints and indexes
+
+**Defence in depth** means more than one layer of protection, so one mistake doesn't break everything. Our status field is checked three times:
+
+1. **React:** the dropdown only offers valid statuses (convenience).
+2. **API:** Zod rejects anything else (the real gate).
+3. **Database:** a `check` constraint refuses invalid values, even from a buggy script or a manual SQL edit.
+
+```sql
+-- server/migrations/003_quote_status_rules.sql
+alter table quote_requests
+  add constraint quote_requests_status_check
+  check (status in ('new', 'contacted', 'quoted', 'won', 'lost'));
+```
+
+Tested: `update quote_requests set status = 'deleted'` → *violates check constraint*.
+
+Other useful constraints you've already met: `not null`, `unique` (admin emails), `references ... on delete cascade` (sessions belong to a user).
+
+**Indexes.** An index is like a book's index: Postgres can jump straight to matching rows instead of reading the whole table. The dashboard asks "status = X, newest first", so we index exactly that:
+
+```sql
+create index if not exists quote_requests_status_created_at_idx on quote_requests (status, created_at desc);
+```
+
+Indexes speed up reads but slightly slow down writes and use disk, so add them for queries you actually run, not "just in case".
+
+**Check yourself**
+1. If the API already validates status, why add a database constraint?
+2. Which queries in our app benefit from the `(status, created_at desc)` index?
+
+---
+
 ## Glossary
 
 - **API:** the URLs your server answers (for example `POST /api/quotes`).
@@ -451,11 +587,15 @@ Also: `/admin` is listed in `robots.txt` and the pages are `noindex`, so search 
 - **Environment variable:** a setting given to the program from outside its code.
 - **Hash:** one-way fingerprint of data. **Salt:** random data mixed in before hashing.
 - **HttpOnly / Secure / SameSite:** cookie flags (chapter 13).
+- **Index:** a lookup structure that lets the database find rows without reading the whole table.
 - **Idempotent:** safe to run more than once with the same result (our migrations).
+- **Mass assignment:** saving whatever fields a request sends, including ones it shouldn't change.
 - **Middleware:** a function a request passes through in Express.
 - **Migration:** a numbered, recorded change to the database structure.
 - **OWASP:** a non-profit that publishes widely used web security guidance (the "OWASP Top 10").
+- **Pagination:** returning a large list one page at a time.
 - **Parameterized query:** SQL with `$1` placeholders and values sent separately.
+- **REST:** API style where URLs name things and HTTP methods say what to do.
 - **Rate limit:** cap on requests per client per time window.
 - **Session:** the server's record that a browser is logged in.
 - **Transaction:** a group of database changes that all succeed or all roll back.

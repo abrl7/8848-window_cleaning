@@ -6,6 +6,7 @@ import { pool } from "../db.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { requireAdmin } from "../auth/require-admin.js";
 import { SESSION_COOKIE, createSession, deleteSession, readCookie } from "../auth/sessions.js";
+import { adminQuotesRouter } from "./admin-quotes.js";
 
 export const adminRouter = Router();
 
@@ -69,3 +70,6 @@ adminRouter.post("/logout", async (req, res) => {
 adminRouter.get("/me", requireAdmin, (req, res) => {
   res.json({ email: req.admin.email });
 });
+
+// Quote management for the dashboard (all routes require a signed-in admin).
+adminRouter.use("/quotes", adminQuotesRouter);
