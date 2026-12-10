@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { pool } from "./db.js";
 import { quotesRouter } from "./routes/quotes.js";
+import { adminRouter } from "./routes/admin.js";
 
 export function createApp() {
   const app = express();
@@ -25,6 +26,7 @@ export function createApp() {
   });
 
   app.use("/api/quotes", quotesRouter);
+  app.use("/api/admin", adminRouter);
 
   app.use("/api", (_req, res) => res.status(404).json({ message: "Not found" }));
 

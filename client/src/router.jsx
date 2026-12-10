@@ -12,8 +12,13 @@ import Faq from "./pages/Faq.jsx";
 import Contact from "./pages/Contact.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import AdminLogin from "./pages/admin/AdminLogin.jsx";
+import AdminHome from "./pages/admin/AdminHome.jsx";
 
 export const router = createBrowserRouter([
+  // Admin pages have their own simple layout (no public header or footer).
+  { path: "/admin/login", element: <AdminLogin /> },
+  { path: "/admin", element: <AdminHome /> },
   {
     element: <Layout />,
     children: [

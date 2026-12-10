@@ -12,7 +12,8 @@
     "start": "npm start -w server",
     "db:migrate": "npm run migrate -w server",
     "lint": "npm run lint -w client",
-    "test": "npm test -w server"
+    "test": "npm test -w server",
+    "admin:create": "npm run admin:create -w server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

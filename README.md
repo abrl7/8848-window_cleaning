@@ -30,6 +30,7 @@ shared/   Content and quote validation used by both (site.js, quote.js)
 | `npm run db:migrate` | Applies new SQL files in `server/migrations` |
 | `npm run lint` | Lints the React app |
 | `npm test` | Runs the server tests (Node's built-in test runner) |
+| `npm run admin:create` | Creates an admin account, or resets its password (asks in the terminal) |
 
 ## Email
 
@@ -38,14 +39,23 @@ After each quote is saved, the API emails the business (all details, Reply-To se
 - **Development:** leave `RESEND_API_KEY` empty and emails are printed in the terminal instead of being sent.
 - **Production:** set `RESEND_API_KEY`, `EMAIL_FROM` (an address on a domain verified in Resend) and `BUSINESS_EMAIL` in `server/.env`.
 
+## Admin
+
+Sign in at `/admin`. There's no public sign-up: create the first account with `npm run admin:create` (after `npm run db:migrate`). Passwords are stored as scrypt hashes; sessions last 12 hours in an HttpOnly cookie.
+
 ## API
 
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/health` | `{ ok, database }` |
 | `POST` | `/api/quotes` | Saves a quote request. 201 on success, 400 with `{ message, errors }` when fields are invalid. Limited to 10 per IP per 15 minutes. |
+| `POST` | `/api/admin/login` | `{ email, password }` → sets the session cookie. 401 on wrong login; 5 failed tries per IP per 15 minutes. |
+| `POST` | `/api/admin/logout` | Ends the session. |
+| `GET` | `/api/admin/me` | The signed-in admin, or 401. |
 
 ## Where things live
+
+- `docs/backend-basics.md`: **reading guide** to the backend concepts used here, with examples from this code.
 
 - `shared/site.js`: business details, services, cities, FAQs. **Every `TODO` must be confirmed before launch.**
 - `shared/quote.js`: quote validation (Zod), including the Ontario postal-code check. The browser uses it for instant feedback; the API uses it again before saving.
