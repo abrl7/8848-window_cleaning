@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { quoteStatuses } from "@site/shared/admin.js";
+import { formatRange } from "@site/shared/money.js";
 import { services } from "@site/shared/site.js";
 import StatusBadge from "./StatusBadge.jsx";
 import { formatDateTime, useAdminApi } from "./api.js";
@@ -65,6 +66,7 @@ export default function AdminQuotes() {
                 <th className="px-4 py-3 font-semibold">Name</th>
                 <th className="px-4 py-3 font-semibold">City</th>
                 <th className="px-4 py-3 font-semibold">Services</th>
+                <th className="px-4 py-3 font-semibold">Estimate</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
               </tr>
             </thead>
@@ -80,6 +82,9 @@ export default function AdminQuotes() {
                   <td className="px-4 py-3">{q.name}</td>
                   <td className="px-4 py-3">{q.city}</td>
                   <td className="px-4 py-3">{q.services.map(serviceName).join(", ")}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                    {q.estimate_low_cents != null ? formatRange(q.estimate_low_cents, q.estimate_high_cents) : <span className="text-slate">—</span>}
+                  </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={q.status} />
                   </td>
@@ -87,7 +92,7 @@ export default function AdminQuotes() {
               ))}
               {data.quotes.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate">
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate">
                     No quote requests here yet.
                   </td>
                 </tr>

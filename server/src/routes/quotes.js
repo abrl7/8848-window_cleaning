@@ -5,6 +5,7 @@ import { fieldErrors, quoteSchema } from "@site/shared/quote.js";
 import { site } from "@site/shared/site.js";
 import { pool } from "../db.js";
 import { notifyNewQuote } from "../email/notify.js";
+import { estimate } from "../pricing/estimate.js";
 import { receivePhotos } from "../uploads/receive.js";
 import { PhotoError, processPhoto } from "../uploads/process.js";
 import { deletePhoto, savePhoto } from "../uploads/storage.js";
@@ -47,6 +48,11 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
   }
   const q = parsed.data;
 
+  // The server works out the estimate itself, from the job details. Even if the browser
+  // sent a price, quoteSchema has already dropped it: prices never come from the client.
+  const est = estimate(q);
+  const priced = est.kind === "price";
+
   // Check and clean every photo before saving anything. One at a time keeps memory use low.
   const photos = [];
   try {
@@ -71,8 +77,9 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
       `insert into quote_requests
         (services, property_type, storeys, window_count, scope, extras,
          address, city, postal_code, preferred_date, preferred_time,
-         name, email, phone, contact_method, notes, consent)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         name, email, phone, contact_method, notes, consent,
+         estimate_low_cents, estimate_high_cents, estimate_version)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
        returning id`,
       [
         q.services,
@@ -92,6 +99,9 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
         q.contactMethod,
         q.notes ?? null,
         q.consent,
+        priced ? est.low : null,
+        priced ? est.high : null,
+        priced ? est.version : null,
       ],
     );
     const id = rows[0].id;
@@ -105,7 +115,7 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
 
     // Not awaited on purpose: the customer gets their answer right away while the
     // emails go out in the background. notifyNewQuote never throws.
-    notifyNewQuote(q, id, photos.length);
+    notifyNewQuote(q, id, { photoCount: photos.length, estimate: est });
     return res.status(201).json({ ok: true, id });
   } catch (err) {
     await client.query("rollback").catch(() => {});

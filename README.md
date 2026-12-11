@@ -51,6 +51,7 @@ Sign in at `/admin` to see quote requests, filter them by status and update each
 | `POST` | `/api/quotes` | Saves a quote request: `multipart/form-data` with a `data` field (JSON answers) and up to 5 `photos` (8 MB each; JPG, PNG, WebP). Photos are re-encoded and stripped of metadata. 201 on success, 400 with `{ message, errors }` when invalid. Limited to 10 per IP per 15 minutes. |
 | `POST` | `/api/admin/login` | `{ email, password }` → sets the session cookie. 401 on wrong login; 5 failed tries per IP per 15 minutes. |
 | `POST` | `/api/admin/logout` | Ends the session. |
+| `POST` | `/api/estimate` | `{ services, propertyType, storeys, windowCount, scope, extras }` → price range (`kind: price`), `visit` or `incomplete`. Nothing saved. 60 per IP per minute. |
 | `GET` | `/api/admin/me` | The signed-in admin, or 401. |
 | `GET` | `/api/admin/quotes?status=&page=` | 20 quotes per page, newest first, plus counts per status. Admin only. |
 | `GET` | `/api/admin/quotes/:id` | One quote with every field. Admin only. |
@@ -64,6 +65,7 @@ Sign in at `/admin` to see quote requests, filter them by status and update each
 - `shared/site.js`: business details, services, cities, FAQs. **Every `TODO` must be confirmed before launch.**
 - `shared/quote.js`: quote validation (Zod), including the Ontario postal-code check. The browser uses it for instant feedback; the API uses it again before saving.
 - `client/src/pages/`: one file per page. `client/src/router.jsx` lists the URLs.
+- `server/src/pricing/`: the price list (`rates.js`, **all prices are placeholders to confirm before launch**) and the estimate calculation. Each quote saves the estimate the customer saw.
 - `server/src/uploads/`: photo upload checks, re-encoding and storage. Photos are saved in `server/uploads/` (gitignored, private; set `UPLOADS_DIR` to change).
 - `server/src/routes/quotes.js`: quote endpoint. `server/migrations/`: database changes, applied in name order.
 

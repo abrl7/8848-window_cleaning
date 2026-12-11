@@ -13,7 +13,8 @@ adminQuotesRouter.use(requireAdmin);
 export const PAGE_SIZE = 20;
 
 // Columns the list needs. The detail view gets everything.
-const listColumns = "id, created_at, status, name, city, services, property_type, preferred_date";
+const listColumns =
+  "id, created_at, status, name, city, services, property_type, preferred_date, estimate_low_cents, estimate_high_cents";
 
 // GET /api/admin/quotes?status=new&page=1
 adminQuotesRouter.get("/", async (req, res) => {

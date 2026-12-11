@@ -100,3 +100,15 @@ export const photoRules = {
   // What the file picker offers. The server ignores this and checks the actual file contents.
   accept: "image/jpeg,image/png,image/webp,image/heic,image/heif",
 };
+
+// What the live estimate needs: just the job details, all optional because the visitor
+// may still be filling in the form. Note what's NOT here: any price. Prices are only
+// ever calculated by the server.
+export const estimateInputSchema = z.object({
+  services: z.array(z.enum(services.map((s) => s.slug))).max(10).default([]),
+  propertyType: z.enum(propertyTypes).optional(),
+  storeys: z.coerce.number().int().min(1).max(80).optional(),
+  windowCount: z.enum(windowCounts).optional(),
+  scope: z.enum(["outside", "inside", "both"]).optional(),
+  extras: z.array(z.enum(extras)).max(10).default([]),
+});

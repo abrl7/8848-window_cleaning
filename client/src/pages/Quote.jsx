@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { services, site } from "@site/shared/site.js";
 import {
@@ -15,6 +15,8 @@ import {
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import PhotoPicker from "../components/PhotoPicker.jsx";
+import EstimatePanel from "../components/EstimatePanel.jsx";
+import { useEstimate } from "../lib/useEstimate.js";
 
 const inputClass =
   "mt-1.5 block w-full rounded-sm border border-ink/25 bg-white px-3 py-2.5 aria-invalid:border-red-600 focus:border-ink focus:outline-none";
@@ -30,6 +32,14 @@ export default function Quote() {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [photos, setPhotos] = useState([]);
+  const formRef = useRef(null);
+  const estimate = useEstimate();
+  const requestEstimate = estimate.request;
+
+  // A service may already be ticked from ?service=..., so ask for an estimate on first load.
+  useEffect(() => {
+    if (formRef.current) requestEstimate(formRef.current);
+  }, [requestEstimate]);
 
   function showProblem(msg, fields = {}) {
     setMessage(msg);
@@ -87,7 +97,13 @@ export default function Quote() {
       </PageHeader>
 
       <div className="mx-auto max-w-4xl px-5 py-14">
-        <form onSubmit={handleSubmit} className="space-y-12" noValidate>
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          onChange={(event) => requestEstimate(event.currentTarget)}
+          className="space-y-12"
+          noValidate
+        >
           {message && (
             <p
               ref={alertRef}
@@ -201,6 +217,8 @@ export default function Quote() {
               </Field>
             </div>
           </Step>
+
+          <EstimatePanel result={estimate.result} loading={estimate.loading} />
 
           <Step n={3} title="When suits you?">
             <div className="grid gap-5 sm:grid-cols-2">

@@ -1,3 +1,4 @@
+import { formatRange } from "@site/shared/money.js";
 import { services, site } from "@site/shared/site.js";
 
 /**
@@ -17,7 +18,15 @@ const serviceName = (slug) => services.find((s) => s.slug === slug)?.name ?? slu
 const scopeLabel = { outside: "Outside only", inside: "Inside only", both: "Inside and outside" };
 
 /** Alert to the business: every detail, so the owner can quote without opening anything else. */
-export function quoteAlertEmail(q, id, photoCount = 0) {
+/** One line describing the online estimate. Built only from our own numbers and labels. */
+export function estimateSummary(est) {
+  if (!est) return "None";
+  if (est.kind === "price") return `${formatRange(est.low, est.high)} + HST (online estimate)`;
+  if (est.kind === "visit") return "No online price: needs a look first";
+  return "No online price: not enough details";
+}
+
+export function quoteAlertEmail(q, id, { photoCount = 0, estimate = null } = {}) {
   const rows = [
     ["Services", q.services.map(serviceName).join(", ")],
     ["Inside/outside", scopeLabel[q.scope]],
@@ -30,6 +39,7 @@ export function quoteAlertEmail(q, id, photoCount = 0) {
     ["Email", q.email],
     ["Contact by", q.contactMethod],
     ["Notes", q.notes || "None"],
+    ["Estimate shown", estimateSummary(estimate)],
     // Photos are private, so they stay behind the admin login instead of going out by email.
     ["Photos", photoCount ? `${photoCount} attached. View them in the admin dashboard.` : "None"],
   ];
@@ -61,8 +71,10 @@ export function quoteAlertEmail(q, id, photoCount = 0) {
  * echoing their text would let spammers use us to send their message to strangers.
  * Services and dates come from fixed lists we control.
  */
-export function customerConfirmationEmail(q) {
+export function customerConfirmationEmail(q, est = null) {
   const list = q.services.map(serviceName).join(", ");
+  // Our own numbers, so it's safe to include. Always labelled as an estimate.
+  const estLine = est?.kind === "price" ? `Online estimate: ${formatRange(est.low, est.high)} + HST. We'll confirm a fixed price after reviewing your details.` : null;
   const text = [
     "Hi,",
     "",
@@ -70,6 +82,7 @@ export function customerConfirmationEmail(q) {
     "",
     `Services: ${list}`,
     q.preferredDate ? `Preferred date: ${q.preferredDate}` : null,
+    estLine,
     "",
     `Questions in the meantime? Call ${site.phone}.`,
     "",
@@ -83,6 +96,7 @@ export function customerConfirmationEmail(q) {
       <p>Hi,</p>
       <p>Thanks for your quote request with ${escapeHtml(site.name)}. We've received it and will reply with a fixed price. ${escapeHtml(site.responsePromise)}.</p>
       <p><strong>Services:</strong> ${escapeHtml(list)}${q.preferredDate ? `<br><strong>Preferred date:</strong> ${escapeHtml(q.preferredDate)}` : ""}</p>
+      ${estLine ? `<p>${escapeHtml(estLine)}</p>` : ""}
       <p>Questions in the meantime? Call ${escapeHtml(site.phone)}.</p>
       <p style="color:#4b6672;font-size:13px">If you didn't request this, you can ignore this email.</p>
     </div>`;

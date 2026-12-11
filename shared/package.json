@@ -6,7 +6,8 @@
   "exports": {
     "./site.js": "./site.js",
     "./quote.js": "./quote.js",
-    "./admin.js": "./admin.js"
+    "./admin.js": "./admin.js",
+    "./money.js": "./money.js"
   },
   "dependencies": {
     "zod": "^4.0.0"

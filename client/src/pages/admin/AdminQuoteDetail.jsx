@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { quoteStatuses } from "@site/shared/admin.js";
 import { scopes } from "@site/shared/quote.js";
+import { formatRange } from "@site/shared/money.js";
 import { services } from "@site/shared/site.js";
 import StatusBadge from "./StatusBadge.jsx";
 import PhotoViewer from "./PhotoViewer.jsx";
@@ -76,6 +77,12 @@ export default function AdminQuoteDetail() {
     ["Preferred", [quote.preferred_date, quote.preferred_time].filter(Boolean).join(", ") || "No preference"],
     ["Contact by", quote.contact_method],
     ["Notes", quote.notes || "None"],
+    [
+      "Online estimate",
+      quote.estimate_low_cents != null
+        ? `${formatRange(quote.estimate_low_cents, quote.estimate_high_cents)} + HST (price list ${quote.estimate_version})`
+        : "None shown (needed a look, or details were missing)",
+    ],
   ];
 
   return (

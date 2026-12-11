@@ -27,6 +27,9 @@ New chapters are added as we build each feature.
 | 19 | [File uploads: how they travel and why limits matter](#19-file-uploads-how-they-travel-and-why-limits-matter) | Step 4: Photo uploads |
 | 20 | [Never trust a file](#20-never-trust-a-file) | Step 4: Photo uploads |
 | 21 | [Storing and serving private files](#21-storing-and-serving-private-files) | Step 4: Photo uploads |
+| 22 | [The server is the source of truth](#22-the-server-is-the-source-of-truth) | Step 5: Price estimator |
+| 23 | [Business logic as pure functions, and money in cents](#23-business-logic-as-pure-functions-and-money-in-cents) | Step 5: Price estimator |
+| 24 | [Talking to the API efficiently: debounce and cancel](#24-talking-to-the-api-efficiently-debounce-and-cancel) | Step 5: Price estimator |
 | — | [Glossary](#glossary) | |
 
 ---
@@ -701,6 +704,100 @@ The `and quote_id = $2` check prevents **IDOR** (chapter 16): a photo id with th
 
 ---
 
+## 22. The server is the source of truth
+
+**The idea.** Anything the browser sends can be changed by the user (browser dev tools, curl). So anything that *matters* (prices, permissions, totals, discounts) must be **decided by the server**. The browser only *displays* what the server decided.
+
+**The classic mistake:**
+```js
+// ❌ browser calculates the price and sends it; server saves whatever it receives
+fetch("/api/quotes", { body: JSON.stringify({ ...answers, price: 1 }) });
+```
+Online shops have lost real money this way.
+
+**Decision: pricing lives only on the server.** [server/src/pricing/rates.js](../server/src/pricing/rates.js) holds the price list; the browser asks `POST /api/estimate` and shows the answer.
+
+| | Server-only (what we use) | Shared code (same function in browser and server) |
+|---|---|---|
+| Speed | small network delay (~50 ms) | instant |
+| Price list | stays on the server | downloaded by every visitor, competitors included |
+| Changing prices | one place | one place, but needs a new frontend build |
+
+Even with shared code you'd *still* have to recompute on the server. Server-only is simpler to reason about: one place decides.
+
+**When a quote is saved, the server calculates the estimate again itself.** It never takes one from the request:
+
+```js
+// server/src/routes/quotes.js
+const q = parsed.data;     // quoteSchema has no price fields, so any sent by the browser are dropped
+const est = estimate(q);   // the server's own calculation
+// ... saved as estimate_low_cents, estimate_high_cents, estimate_version
+```
+
+Tested: we sent `"estimate_low_cents": 100, "price": 1` with a quote. The database saved $410–$555, the server's own numbers.
+
+**Snapshots and versions.** Prices will change. If we only stored the job details, recalculating next year would show a different estimate from the one the customer actually saw. So we **save a snapshot** of the numbers *and* which price list produced them (`estimate_version`). Same idea as an invoice: it keeps the price on the day, even after the price list changes.
+
+**Check yourself**
+1. If the browser already shows the estimate, why does the server calculate it again when saving?
+2. Why store `estimate_version`?
+
+---
+
+## 23. Business logic as pure functions, and money in cents
+
+**Pure functions.** `estimate(input)` in [server/src/pricing/estimate.js](../server/src/pricing/estimate.js) doesn't touch the database, the network or the clock. Same input → same output. That makes it:
+- **easy to test:** 6 tests check it without starting a server ([server/test/pricing.test.js](../server/test/pricing.test.js));
+- **reusable:** both the `/api/estimate` route and the quote route call it;
+- **easy to read:** the routes deal with HTTP; the pricing file deals with prices.
+
+This separation (*routes* handle requests, *business logic* lives in plain functions) keeps code manageable as an app grows.
+
+**Data, not code, for things that change.** Prices are in a plain object (`rates`), separate from the logic. Changing a price means editing a number, not an `if` statement.
+
+**Money in whole cents.** Computers store decimals in binary, so some can't be exact:
+
+```js
+0.1 + 0.2            // 0.30000000000000004
+```
+
+Tiny errors add up and cause "$0.01 off" bugs. So all money is an **integer number of cents** (`18000` = $180.00). We round once, deliberately, where it matters (`Math.round`), and format only for display ([shared/money.js](../shared/money.js)). The database columns are `int`, named `..._cents` so nobody wonders about the unit. (A bigger app might use Postgres `numeric`, which is also exact.)
+
+**Say what you don't know.** The function returns one of three shapes: `price`, `visit` (commercial or high-rise jobs that vary too much) or `incomplete` (says what's missing). That's better than guessing a wrong price. It shows a *range* (±15%) and always says "estimate", because a form can't see everything.
+
+**Check yourself**
+1. What makes a function "pure", and why is that easy to test?
+2. Why `18000` instead of `180.00`?
+
+---
+
+## 24. Talking to the API efficiently: debounce and cancel
+
+The estimate updates as the visitor fills in the form. Calling the API on *every* keystroke would waste requests, and answers could arrive out of order. [client/src/lib/useEstimate.js](../client/src/lib/useEstimate.js) uses two standard tricks:
+
+**Debounce:** wait until the user pauses.
+```js
+clearTimeout(timer.current);
+timer.current = setTimeout(sendRequest, 350);   // restarts on every change; fires 350 ms after the last one
+```
+
+**Cancel stale requests (race conditions).** Request A is sent, then B. If A is slow, it could arrive *after* B and show an old price. So each new request aborts the previous one:
+```js
+inFlight.current?.abort();               // cancel the old request
+const controller = new AbortController();
+fetch("/api/estimate", { ..., signal: controller.signal });
+```
+
+**And the server still protects itself:** `/api/estimate` has its own rate limit (60 per minute per IP) and validates its input like any other endpoint. Client-side politeness is nice, but the server can't rely on it.
+
+Tested: typing and changing several fields sent only a few requests, and the final number always matched the final answers.
+
+**Check yourself**
+1. What problem does debouncing solve? What problem does aborting solve?
+2. Why does the estimate endpoint need a rate limit if the browser already debounces?
+
+---
+
 ## Glossary
 
 - **API:** the URLs your server answers (for example `POST /api/quotes`).
@@ -712,6 +809,7 @@ The `and quote_id = $2` check prevents **IDOR** (chapter 16): a photo id with th
 - **Hash:** one-way fingerprint of data. **Salt:** random data mixed in before hashing.
 - **HttpOnly / Secure / SameSite:** cookie flags (chapter 13).
 - **Index:** a lookup structure that lets the database find rows without reading the whole table.
+- **Debounce:** waiting until input stops changing before acting.
 - **Decompression bomb:** a small file that needs enormous memory to open.
 - **Idempotent:** safe to run more than once with the same result (our migrations).
 - **Multipart/form-data:** the request format for forms that include files.
@@ -723,7 +821,10 @@ The `and quote_id = $2` check prevents **IDOR** (chapter 16): a photo id with th
 - **Pagination:** returning a large list one page at a time.
 - **Parameterized query:** SQL with `$1` placeholders and values sent separately.
 - **REST:** API style where URLs name things and HTTP methods say what to do.
+- **Pure function:** output depends only on input; no side effects.
+- **Race condition:** a bug where the result depends on which of two things finishes first.
 - **Rate limit:** cap on requests per client per time window.
+- **Source of truth:** the one place that decides a value; everything else just displays it.
 - **Session:** the server's record that a browser is logged in.
 - **Transaction:** a group of database changes that all succeed or all roll back.
 - **XSS:** cross-site scripting: getting your script to run on someone else's page.
