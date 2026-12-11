@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { photoRules } from "@site/shared/quote.js";
+import { cx, ui } from "../ui";
 
 const maxMb = photoRules.maxBytes / 1024 / 1024;
 
@@ -39,10 +40,10 @@ export default function PhotoPicker({ files, onChange, error }) {
 
   return (
     <div>
-      <span className="font-semibold">
-        Photos <span className="font-normal text-slate">(optional, up to {photoRules.maxFiles})</span>
+      <span className={ui.text.label}>
+        Photos <span className={ui.text.hint}>(optional, up to {photoRules.maxFiles})</span>
       </span>
-      <p className="mt-1 text-sm text-slate">
+      <p className={cx(ui.text.small, "mt-1")}>
         A couple of photos of the windows or building help us price it right without a visit.
       </p>
 
@@ -50,12 +51,12 @@ export default function PhotoPicker({ files, onChange, error }) {
         <ul className="mt-3 flex flex-wrap gap-3">
           {files.map((file, i) => (
             <li key={previews[i]} className="relative">
-              <img src={previews[i]} alt={`Photo ${i + 1}: ${file.name}`} className="size-24 rounded-sm border border-ink/20 object-cover" />
+              <img src={previews[i]} alt={`Photo ${i + 1}: ${file.name}`} className="size-24 rounded-xl border border-ink/15 object-cover" />
               <button
                 type="button"
                 onClick={() => remove(i)}
                 aria-label={`Remove photo ${i + 1}`}
-                className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-ink text-sm text-white hover:bg-slate"
+                className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-ink text-sm text-cream hover:bg-ink-soft"
               >
                 ✕
               </button>
@@ -69,14 +70,14 @@ export default function PhotoPicker({ files, onChange, error }) {
           <input ref={inputRef} type="file" accept={photoRules.accept} multiple onChange={add} className="sr-only" id="photo-input" />
           <label
             htmlFor="photo-input"
-            className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-sm border border-dashed border-ink/40 bg-white px-4 py-3 font-semibold hover:border-ink has-focus-visible:outline-3 has-focus-visible:outline-safety"
+            className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ink/30 bg-white px-4 py-3 font-semibold hover:border-gold has-focus-visible:outline-3 has-focus-visible:outline-gold"
           >
             📷 {files.length ? "Add more photos" : "Add photos"}
           </label>
         </>
       )}
 
-      {message && <p className="mt-1.5 text-sm text-red-700">{message}</p>}
+      {message && <p className={ui.text.error}>{message}</p>}
     </div>
   );
 }

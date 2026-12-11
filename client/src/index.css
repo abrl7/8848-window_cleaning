@@ -1,45 +1,44 @@
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/source-sans-3";
 @import "tailwindcss";
 
 /*
-  Palette: taken from the job itself.
-  ink    – deep lake-water navy for text and the header
-  glass  – the pale blue-green tint of clean glass, used for page surfaces
-  sky    – what you see through a clean pane
-  slate  – secondary text, frames, mullions
-  safety – hi-vis yellow from harnesses and squeegee handles; used only for actions
+  Palette: taken from the 8848 logo.
+  ink     – the deep navy behind the logo; headers, text, dark sections
+  cream   – the off-white of the 8s; the page background
+  sand    – a slightly deeper cream for cards and quiet sections
+  gold    – the gold "4"; used for actions (buttons) and small accents
+  muted   – secondary text that still passes contrast on cream
+
+  Only the tokens live here. How they're combined into buttons, cards and
+  inputs lives in src/ui/styles.js.
 */
 @theme {
-  --color-ink: #0f2a33;
-  --color-glass: #eaf2f3;
-  --color-sky: #9cc9d9;
-  --color-sky-deep: #4f8fa8;
-  --color-slate: #4b6672;
-  --color-safety: #f5c518;
-  --color-safety-deep: #d9a900;
+  --color-ink: #162233;
+  --color-ink-soft: #24344f;
+  --color-cream: #f7f2ea;
+  --color-sand: #ede4d5;
+  --color-gold: #b88b52;
+  --color-gold-deep: #8a6532;
+  --color-gold-light: #e0c296;
+  --color-muted: #5b6474;
 
-  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display Variable", ui-serif, Georgia, serif;
+  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
   color: var(--color-ink);
-  background: #fff;
+  background: var(--color-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  /* The heading serif defaults to old-style numbers; prices and phone numbers read better with lining ones. */
+  font-variant-numeric: lining-nums;
 }
 
-/* Expanded width for headlines: reads like lettering on a work van. */
-.display {
-  font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.02;
-  text-wrap: balance;
-}
-
-.heading {
-  font-stretch: 112%;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
+h1,
+h2,
+h3 {
   text-wrap: balance;
 }
 
@@ -48,7 +47,7 @@ p {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-safety);
+  outline: 3px solid var(--color-gold);
   outline-offset: 2px;
 }
 

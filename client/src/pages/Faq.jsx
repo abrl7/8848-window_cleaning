@@ -1,4 +1,5 @@
 import { faqs, services } from "@site/shared/site.js";
+import { Section } from "../ui";
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import CtaBand from "../components/CtaBand.jsx";
@@ -13,10 +14,10 @@ export default function Faq() {
         title="Frequently asked questions"
         description="Pricing, winter cleaning, rain, insurance and payment: answers to common window cleaning questions."
       />
-      <PageHeader title="Questions and answers" />
-      <section className="mx-auto max-w-3xl px-5 py-16">
+      <PageHeader eyebrow="FAQ" title="Questions and answers" />
+      <Section width="narrow">
         <FaqList items={all} withSchema />
-      </section>
+      </Section>
       <CtaBand heading="Still have a question?" />
     </>
   );

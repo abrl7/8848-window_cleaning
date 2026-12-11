@@ -17,9 +17,9 @@ import PageHeader from "../components/PageHeader.jsx";
 import PhotoPicker from "../components/PhotoPicker.jsx";
 import EstimatePanel from "../components/EstimatePanel.jsx";
 import { useEstimate } from "../lib/useEstimate.js";
+import { Button, Choice, Field, FieldError, cx, ui } from "../ui";
 
-const inputClass =
-  "mt-1.5 block w-full rounded-sm border border-ink/25 bg-white px-3 py-2.5 aria-invalid:border-red-600 focus:border-ink focus:outline-none";
+const inputClass = ui.form.input;
 
 export default function Quote() {
   const [searchParams] = useSearchParams();
@@ -88,20 +88,20 @@ export default function Quote() {
   return (
     <>
       <Seo title="Get a free quote" description="Tell us about your windows and get a fixed price, HST shown. No obligation." />
-      <PageHeader title="Get a free quote">
-        A few details and we&apos;ll send one fixed price, HST shown. {site.responsePromise}. Prefer to talk?{" "}
-        <a href={site.phoneHref} className="font-semibold text-ink underline">
+      <PageHeader eyebrow="Free quote" title="Let's get you a price">
+        Answer a few questions and we&apos;ll send one fixed price, HST shown. {site.responsePromise}. Rather talk?{" "}
+        <a href={site.phoneHref} className={cx(ui.link.inline, "whitespace-nowrap")}>
           Call {site.phone}
         </a>
         .
       </PageHeader>
 
-      <div className="mx-auto max-w-4xl px-5 py-14">
+      <div className={cx(ui.layout.narrow, "max-w-4xl py-14")}>
         <form
           ref={formRef}
           onSubmit={handleSubmit}
           onChange={(event) => requestEstimate(event.currentTarget)}
-          className="space-y-12"
+          className="space-y-8"
           noValidate
         >
           {message && (
@@ -109,7 +109,7 @@ export default function Quote() {
               ref={alertRef}
               tabIndex={-1}
               role="alert"
-              className="border-l-4 border-red-600 bg-red-50 px-4 py-3 text-red-900 focus:outline-none"
+              className={ui.feedback.error}
             >
               {message}
             </p>
@@ -125,7 +125,7 @@ export default function Quote() {
 
           <Step n={1} title="What do you need cleaned?">
             <fieldset>
-              <legend className="font-semibold">Services</legend>
+              <legend className={ui.text.label}>Services</legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {services.map((s) => (
                   <Choice
@@ -143,7 +143,7 @@ export default function Quote() {
             </fieldset>
 
             <fieldset>
-              <legend className="font-semibold">Inside, outside or both?</legend>
+              <legend className={ui.text.label}>Inside, outside or both?</legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {scopes.map((s) => (
                   <Choice key={s.value} type="radio" name="scope" value={s.value}>
@@ -155,8 +155,8 @@ export default function Quote() {
             </fieldset>
 
             <fieldset>
-              <legend className="font-semibold">
-                Extras <span className="font-normal text-slate">(optional)</span>
+              <legend className={ui.text.label}>
+                Extras <span className={ui.text.hint}>(optional)</span>
               </legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {extras.map((x) => (
@@ -211,7 +211,7 @@ export default function Quote() {
                 <input
                   name="postalCode"
                   autoComplete="postal-code"
-                  className={`${inputClass} uppercase`}
+                  className={cx(inputClass, "uppercase")}
                   aria-invalid={!!e.postalCode}
                 />
               </Field>
@@ -258,7 +258,7 @@ export default function Quote() {
               </Field>
             </div>
             <fieldset>
-              <legend className="font-semibold">Best way to send your quote</legend>
+              <legend className={ui.text.label}>Best way to send your quote</legend>
               <div className="mt-3 flex flex-wrap gap-2">
                 {contactMethods.map((m) => (
                   <Choice key={m} type="radio" name="contactMethod" value={m} defaultChecked={m === "Email"}>
@@ -269,11 +269,11 @@ export default function Quote() {
             </fieldset>
             <div>
               <label className="flex items-start gap-3">
-                <input type="checkbox" name="consent" className="mt-1 size-5 accent-ink" aria-invalid={!!e.consent} />
+                <input type="checkbox" name="consent" className={ui.form.checkbox} aria-invalid={!!e.consent} />
                 <span>
                   You can contact me about this quote. We don&apos;t share your details or add you to a mailing list.
                   See our{" "}
-                  <Link to="/privacy-policy" className="underline">
+                  <Link to="/privacy-policy" className={ui.link.inline}>
                     privacy policy
                   </Link>
                   .
@@ -283,55 +283,26 @@ export default function Quote() {
             </div>
           </Step>
 
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-sm bg-safety px-8 py-4 text-lg font-semibold text-ink hover:bg-safety-deep disabled:opacity-60 sm:w-auto"
-          >
-            {pending ? "Sending your request…" : "Send quote request"}
-          </button>
+          <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">
+            {pending ? "Sending your request…" : "Send my quote request"}
+          </Button>
         </form>
       </div>
     </>
   );
 }
 
+/** One numbered part of the form, in a white card. */
 function Step({ n, title, children }) {
   return (
-    <section className="space-y-6 border-t-[6px] border-ink pt-6">
-      <h2 className="heading text-2xl">
-        <span className="mr-3 text-slate">{n}</span>
+    <section className={cx(ui.surface.card, "space-y-6")}>
+      <h2 className={cx(ui.text.h3, "flex items-center gap-4")}>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink font-serif text-lg text-gold-light">
+          {n}
+        </span>
         {title}
       </h2>
       {children}
     </section>
   );
-}
-
-function Field({ label, hint, error, children }) {
-  return (
-    <div>
-      <label className="block">
-        <span className="font-semibold">
-          {label} {hint && <span className="font-normal text-slate">({hint})</span>}
-        </span>
-        {children}
-      </label>
-      <FieldError msg={error} />
-    </div>
-  );
-}
-
-function Choice({ type, name, value, defaultChecked, children }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-sm border border-ink/20 px-4 py-3 has-checked:border-ink has-checked:bg-glass has-focus-visible:outline-3 has-focus-visible:outline-safety">
-      <input type={type} name={name} value={value} defaultChecked={defaultChecked} className="size-4 accent-ink" />
-      {children}
-    </label>
-  );
-}
-
-function FieldError({ msg }) {
-  if (!msg) return null;
-  return <p className="mt-1.5 text-sm text-red-700">{msg}</p>;
 }

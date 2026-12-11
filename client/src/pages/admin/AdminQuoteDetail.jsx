@@ -7,6 +7,7 @@ import { services } from "@site/shared/site.js";
 import StatusBadge from "./StatusBadge.jsx";
 import PhotoViewer from "./PhotoViewer.jsx";
 import { formatDateTime, useAdminApi } from "./api.js";
+import { cx, ui } from "../../ui";
 
 const serviceName = (slug) => services.find((s) => s.slug === slug)?.name ?? slug;
 const scopeLabel = (v) => scopes.find((s) => s.value === v)?.label ?? v;
@@ -51,7 +52,7 @@ export default function AdminQuoteDetail() {
   }
 
   const back = (
-    <Link to="/admin" className="text-sm font-semibold underline">
+    <Link to="/admin" className={cx(ui.link.inline, "text-sm")}>
       ← All quotes
     </Link>
   );
@@ -60,7 +61,7 @@ export default function AdminQuoteDetail() {
     return (
       <>
         {back}
-        <p className="mt-6 text-slate">{error || "Loading…"}</p>
+        <p className={cx(ui.text.muted, "mt-6")}>{error || "Loading…"}</p>
       </>
     );
   }
@@ -89,18 +90,18 @@ export default function AdminQuoteDetail() {
     <>
       {back}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <h1 className="heading text-3xl">Quote #{quote.id}</h1>
+        <h1 className={ui.text.h2}>Quote #{quote.id}</h1>
         <StatusBadge status={quote.status} />
       </div>
-      <p className="mt-1 text-sm text-slate">Received {formatDateTime(quote.created_at)}</p>
+      <p className={cx(ui.text.small, "mt-1")}>Received {formatDateTime(quote.created_at)}</p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <section className="border border-ink/10 bg-white p-6">
-          <h2 className="font-semibold">Job details</h2>
+        <section className={ui.surface.card}>
+          <h2 className={ui.text.label}>Job details</h2>
           <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_1fr]">
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-slate">{k}</dt>
+                <dt className={ui.text.muted}>{k}</dt>
                 <dd className="whitespace-pre-wrap break-words">{v}</dd>
               </div>
             ))}
@@ -108,7 +109,7 @@ export default function AdminQuoteDetail() {
 
           {photos.length > 0 && (
             <>
-              <h2 className="mt-8 font-semibold">Photos ({photos.length})</h2>
+              <h2 className={cx(ui.text.label, "mt-8")}>Photos ({photos.length})</h2>
               {/* Served by an admin-only API route; the session cookie is sent with these image requests. */}
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {photos.map((p, i) => (
@@ -120,7 +121,7 @@ export default function AdminQuoteDetail() {
                         width={p.width}
                         height={p.height}
                         loading="lazy"
-                        className="aspect-square w-full cursor-zoom-in rounded-sm border border-ink/10 object-cover hover:opacity-90"
+                        className="aspect-square w-full cursor-zoom-in rounded-xl border border-ink/10 object-cover hover:opacity-90"
                       />
                     </button>
                   </li>
@@ -132,31 +133,31 @@ export default function AdminQuoteDetail() {
         </section>
 
         <div className="space-y-6">
-          <section className="border border-ink/10 bg-white p-6">
-            <h2 className="font-semibold">Customer</h2>
+          <section className={ui.surface.card}>
+            <h2 className={ui.text.label}>Customer</h2>
             <p className="mt-3 text-lg">{quote.name}</p>
             <ul className="mt-3 space-y-2 text-sm">
               <li>
-                <a href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`} className="underline">
+                <a href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`} className={ui.link.inline}>
                   📞 {quote.phone}
                 </a>
               </li>
               <li>
-                <a href={`mailto:${encodeURIComponent(quote.email)}`} className="break-all underline">
+                <a href={`mailto:${encodeURIComponent(quote.email)}`} className={cx(ui.link.inline, "break-all")}>
                   ✉️ {quote.email}
                 </a>
               </li>
             </ul>
           </section>
 
-          <section className="border border-ink/10 bg-white p-6">
+          <section className={ui.surface.card}>
             <label className="block">
-              <span className="font-semibold">Status</span>
+              <span className={ui.text.label}>Status</span>
               <select
                 value={quote.status}
                 disabled={saving}
                 onChange={(e) => changeStatus(e.target.value)}
-                className="mt-2 block w-full rounded-sm border border-ink/25 bg-white px-3 py-2.5 focus:border-ink focus:outline-none"
+                className={ui.form.input}
               >
                 {quoteStatuses.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -168,7 +169,7 @@ export default function AdminQuoteDetail() {
             <p className="mt-2 min-h-5 text-sm" role="status">
               {saving ? "Saving…" : saved ? `Saved (${formatDateTime(quote.updated_at)})` : ""}
             </p>
-            {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+            {error && <p className={ui.text.error}>{error}</p>}
           </section>
         </div>
       </div>

@@ -1,5 +1,7 @@
 import { Link, useParams } from "react-router";
+import { ArrowRight } from "lucide-react";
 import { cities, services } from "@site/shared/site.js";
+import { Button, Section, cx, ui } from "../ui";
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import CtaBand from "../components/CtaBand.jsx";
@@ -16,31 +18,28 @@ export default function CityPage() {
         title={`Window cleaning in ${city.name}`}
         description={`Residential, storefront and high-rise window cleaning in ${city.name}, Ontario. ${city.intro}`}
       />
-      <PageHeader title={`Window cleaning in ${city.name}`}>
+      <PageHeader eyebrow="Where we work" title={`Window cleaning in ${city.name}`}>
         <p>{city.intro}</p>
-        <Link
-          to="/quote"
-          className="mt-8 inline-block rounded-sm bg-safety px-6 py-3.5 text-base font-semibold text-ink hover:bg-safety-deep"
-        >
+        <Button to="/quote" className="mt-8">
           Get a free quote in {city.name}
-        </Link>
+        </Button>
       </PageHeader>
-      <section className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="heading text-2xl">Services in {city.name}</h2>
-        <ul className="mt-6 border-t-[6px] border-ink">
+      <Section>
+        <h2 className={ui.text.h3}>What we do in {city.name}</h2>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
           {services.map((s) => (
-            <li key={s.slug} className="border-b border-ink/15">
-              <Link
-                to={`/services/${s.slug}`}
-                className="flex flex-wrap justify-between gap-2 py-5 hover:bg-glass sm:px-3"
-              >
-                <span className="font-semibold">{s.name}</span>
-                <span className="text-slate">{s.short}</span>
+            <li key={s.slug}>
+              <Link to={`/services/${s.slug}`} className={cx(ui.surface.cardLink, "flex h-full items-start gap-4")}>
+                <span>
+                  <span className={cx(ui.text.label, "block")}>{s.name}</span>
+                  <span className={cx(ui.text.muted, "mt-1 block")}>{s.short}</span>
+                </span>
+                <ArrowRight size={18} className="mt-1 ml-auto shrink-0 text-gold-deep" aria-hidden="true" />
               </Link>
             </li>
           ))}
         </ul>
-      </section>
+      </Section>
       <CtaBand heading={`Booking in ${city.name}?`} />
     </>
   );

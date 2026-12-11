@@ -1,4 +1,5 @@
 import { site } from "@site/shared/site.js";
+import { Section, ui } from "../ui";
 import Seo from "../components/Seo.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 
@@ -8,7 +9,7 @@ export default function PrivacyPolicy() {
     <>
       <Seo title="Privacy policy" />
       <PageHeader title="Privacy policy" />
-      <article className="mx-auto max-w-[68ch] space-y-5 px-5 py-16 leading-relaxed">
+      <Section width="prose" className="space-y-5 leading-relaxed">
         <p>
           {site.name} collects the details you give us in the quote form (name, contact details, address and
           information about your property) so we can prepare a quote and book your job.
@@ -19,12 +20,12 @@ export default function PrivacyPolicy() {
         </p>
         <p>
           You can ask to see, correct or delete the information we hold about you at any time by emailing{" "}
-          <a href={`mailto:${site.email}`} className="underline">
+          <a href={`mailto:${site.email}`} className={ui.link.inline}>
             {site.email}
           </a>
           .
         </p>
-      </article>
+      </Section>
     </>
   );
 }

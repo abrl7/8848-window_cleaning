@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate } from "react-router";
 import { site } from "@site/shared/site.js";
 import Seo from "../../components/Seo.jsx";
 import Logo from "../../components/Logo.jsx";
+import { Button, cx, ui } from "../../ui";
 
 /**
  * Frame for every admin page: checks the session once, then shows the header.
@@ -34,24 +35,24 @@ export default function AdminLayout() {
   }
 
   if (!admin) {
-    return <p className="p-8 font-sans text-slate">Checking your session…</p>;
+    return <p className={cx(ui.text.muted, "p-8")}>Checking your session…</p>;
   }
 
   return (
-    <div className="min-h-screen bg-glass font-sans antialiased">
+    <div className="min-h-screen bg-cream">
       <Seo title="Admin" noindex />
-      <header className="flex items-center justify-between bg-ink px-5 py-3 text-white">
-        <Link to="/admin" className="flex items-center gap-2 font-semibold">
-          <Logo /> {site.name} admin
+      <header className="flex items-center justify-between bg-ink px-5 py-3 text-cream">
+        <Link to="/admin" className="flex items-center gap-3 font-semibold">
+          <Logo height={36} /> {site.name} · Admin
         </Link>
         <div className="flex items-center gap-4 text-sm">
           <span className="hidden sm:inline">{admin.email}</span>
-          <button onClick={signOut} className="rounded-sm border border-white/40 px-3 py-1.5 hover:bg-white/10">
+          <Button onClick={signOut} variant="onDark" size="sm">
             Sign out
-          </button>
+          </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-10">
+      <main className={cx(ui.layout.container, "py-10")}>
         <Outlet />
       </main>
     </div>

@@ -2,20 +2,23 @@
 // Everything marked TODO must be confirmed by the business before launch:
 // do not publish claims (insurance, guarantees) that aren't true.
 
+// Both business lines. The first one is the main number: call and text buttons use it.
+const phones = [
+  { display: "(437) 484-6559", e164: "+14374846559" },
+  { display: "(437) 868-3109", e164: "+14378683109" },
+];
+
 export const site = {
-  name: "Northpane Window Cleaning", // TODO: placeholder working name
-  shortName: "Northpane",
-  url: "https://www.example.com", // TODO: real domain
-  phone: "(416) 555-0142", // TODO: real number (555-01xx is a fictional range)
-  phoneHref: "tel:+14165550142",
-  smsHref: "sms:+14165550142",
-  email: "hello@example.com", // TODO
-  address: {
-    street: "TODO street address",
-    city: "Toronto",
-    region: "ON",
-    postalCode: "M0M 0M0",
-  },
+  name: "8848 Window Cleaning",
+  shortName: "8848",
+  url: "https://www.example.com", // TODO: real domain once it's bought
+  phones: phones.map((p) => ({ ...p, href: `tel:${p.e164}`, smsHref: `sms:${p.e164}` })),
+  phone: phones[0].display,
+  phoneHref: `tel:${phones[0].e164}`,
+  smsHref: `sms:${phones[0].e164}`,
+  email: "8848wbcm@gmail.com",
+  // Run from home, so we publish the area we serve, never a street address.
+  area: "Toronto and the GTA",
   hours: "Mon–Sat, 7am–7pm",
   responsePromise: "Quotes within 2 business hours", // TODO: confirm we can meet this
   trust: [
@@ -139,7 +142,7 @@ export const services = [
   },
 ];
 
-// TODO: replace intros with genuinely local copy (neighbourhoods, local jobs)
+// TODO(owner): confirm the service area list and replace intros with genuinely local copy.
 export const cities = [
   {
     slug: "toronto",

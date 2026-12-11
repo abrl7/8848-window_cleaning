@@ -3,9 +3,9 @@ import { Link, useNavigate } from "react-router";
 import { site } from "@site/shared/site.js";
 import Seo from "../../components/Seo.jsx";
 import Logo from "../../components/Logo.jsx";
+import { Button, cx, ui } from "../../ui";
 
-const inputClass =
-  "mt-1.5 block w-full rounded-sm border border-ink/25 bg-white px-3 py-2.5 focus:border-ink focus:outline-none";
+const inputClass = ui.form.input;
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -36,13 +36,13 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-glass px-5 font-sans antialiased">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-sand px-5">
       <Seo title="Admin sign in" noindex />
-      <div className="w-full max-w-sm border-t-[6px] border-ink bg-white p-8 shadow-sm">
-        <div className="flex items-center gap-2 font-semibold">
-          <Logo /> {site.name}
+      <div className={cx(ui.surface.card, "w-full max-w-sm")}>
+        <div className="flex items-center gap-3 font-semibold">
+          <Logo height={44} tile /> {site.name}
         </div>
-        <h1 className="heading mt-6 text-2xl">Admin sign in</h1>
+        <h1 className={cx(ui.text.h3, "mt-6")}>Admin sign in</h1>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           {message && (
@@ -50,29 +50,25 @@ export default function AdminLogin() {
               ref={alertRef}
               tabIndex={-1}
               role="alert"
-              className="border-l-4 border-red-600 bg-red-50 px-4 py-3 text-red-900 focus:outline-none"
+              className={ui.feedback.error}
             >
               {message}
             </p>
           )}
           <label className="block">
-            <span className="font-semibold">Email</span>
+            <span className={ui.text.label}>Email</span>
             <input name="email" type="email" autoComplete="username" required className={inputClass} />
           </label>
           <label className="block">
-            <span className="font-semibold">Password</span>
+            <span className={ui.text.label}>Password</span>
             <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
           </label>
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-sm bg-safety px-6 py-3 font-semibold text-ink hover:bg-safety-deep disabled:opacity-60"
-          >
+          <Button type="submit" disabled={pending} full>
             {pending ? "Signing in…" : "Sign in"}
-          </button>
+          </Button>
         </form>
       </div>
-      <Link to="/" className="mt-6 text-sm font-semibold text-ink underline hover:text-slate">
+      <Link to="/" className={cx(ui.link.inline, "mt-6 text-sm")}>
         ← Back to the website
       </Link>
     </main>

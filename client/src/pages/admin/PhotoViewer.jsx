@@ -27,7 +27,7 @@ export default function PhotoViewer({ photos, index, srcFor, onChange, onClose }
   }, [open, index, count, onChange]);
 
   const photo = open ? photos[index] : null;
-  const arrow = "absolute top-1/2 -translate-y-1/2 flex size-12 items-center justify-center rounded-full bg-white/90 text-2xl text-ink hover:bg-white";
+  const arrow = "absolute top-1/2 -translate-y-1/2 flex size-12 items-center justify-center rounded-full bg-white/90 text-2xl text-ink hover:bg-cream";
 
   return (
     <dialog
@@ -43,7 +43,7 @@ export default function PhotoViewer({ photos, index, srcFor, onChange, onClose }
           <img
             src={srcFor(photo)}
             alt={`Customer photo ${index + 1} of ${count}`}
-            className="max-h-full max-w-full rounded-sm object-contain shadow-2xl"
+            className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
           />
 
           <button
@@ -51,7 +51,7 @@ export default function PhotoViewer({ photos, index, srcFor, onChange, onClose }
             onClick={onClose}
             aria-label="Close photo"
             autoFocus
-            className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full bg-white text-xl font-semibold text-ink shadow hover:bg-glass"
+            className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full bg-white text-xl font-semibold text-ink shadow hover:bg-cream"
           >
             ✕
           </button>
@@ -67,7 +67,7 @@ export default function PhotoViewer({ photos, index, srcFor, onChange, onClose }
             </>
           )}
 
-          <p className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-sm bg-ink/80 px-3 py-1 text-sm text-white">
+          <p className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-4 py-1 text-sm text-cream">
             {index + 1} / {count}
             <a href={srcFor(photo)} target="_blank" rel="noreferrer" className="ml-3 underline">
               Open original
