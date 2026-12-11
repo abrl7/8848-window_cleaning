@@ -30,6 +30,9 @@ New chapters are added as we build each feature.
 | 22 | [The server is the source of truth](#22-the-server-is-the-source-of-truth) | Step 5: Price estimator |
 | 23 | [Business logic as pure functions, and money in cents](#23-business-logic-as-pure-functions-and-money-in-cents) | Step 5: Price estimator |
 | 24 | [Talking to the API efficiently: debounce and cancel](#24-talking-to-the-api-efficiently-debounce-and-cancel) | Step 5: Price estimator |
+| 25 | [Serverless: no disk, no shared memory, no "later"](#25-serverless-no-disk-no-shared-memory-no-later) | Step 6: Going live |
+| 26 | [Environments, platform limits and production settings](#26-environments-platform-limits-and-production-settings) | Step 6: Going live |
+| 27 | [Backups you have actually restored](#27-backups-you-have-actually-restored) | Step 6: Going live |
 | — | [Glossary](#glossary) | |
 
 ---
@@ -798,12 +801,116 @@ Tested: typing and changing several fields sent only a few requests, and the fin
 
 ---
 
+## 25. Serverless: no disk, no shared memory, no "later"
+
+On your laptop, `npm run dev` starts **one** server that runs for hours. On Vercel there is no always-on server. Each request to `/api/...` may start a fresh copy of our Express app (a **serverless function**), several copies can run at once, and a copy can be frozen or thrown away the moment it has answered.
+
+The entry point is tiny, [api/index.js](../api/index.js):
+```js
+import { createApp } from "../server/src/app.js";
+export default createApp();   // Vercel calls this app for every /api request
+```
+
+That one change of setting breaks three assumptions, and each one hit our code:
+
+| Assumption on a normal server | Why it fails on Vercel | What we changed |
+|---|---|---|
+| "Files I write stay there" | Each copy's disk is temporary and not shared | Photos are stored in Postgres (`quote_photos.data`, migration 006) via [uploads/storage.js](../server/src/uploads/storage.js) |
+| "My memory is shared by every request" | Each copy has its own memory | Rate-limit counters moved to a `rate_limits` table ([security/rate-limit.js](../server/src/security/rate-limit.js)) |
+| "I can finish work after I reply" | The copy may be frozen right after replying | The quote route now **awaits** the emails before answering |
+
+**Stateless servers.** The general rule: anything that must survive between requests lives *outside* the app (database, object storage), never in a variable or a local file. Our admin sessions already followed this rule (chapter 13): they were in the database from the start, so login just works on Vercel.
+
+**Why the rate-limit store is one SQL statement.** Two requests can arrive at the same moment on two copies. If each one *read* the count (4), added one and *wrote* 5, one hit would be lost. So the increment happens inside the database in a single atomic `insert … on conflict do update … returning hits`. The database makes sure the two updates happen one after the other.
+
+**Photos in the database: the trade-off.** Storing files in Postgres is unusual for big sites. Object storage (S3, Cloudflare R2) is cheaper per GB and keeps the database small. But for us it's free, private by default, needs no extra account, and photos are included in every backup. After the browser shrinks them (chapter 26), each photo is a few hundred KB, so the free 0.5 GB holds well over a thousand. Because every photo read and write goes through `storage.js`, moving to R2 later means changing one file.
+
+**Common mistakes**
+- Writing uploads to `/tmp` on a serverless platform and wondering why they disappear.
+- Counting attempts in memory, then deploying to a platform with many copies: the limit silently stops working.
+- "Fire and forget" work after `res.json()`: on serverless it may never run.
+
+**Check yourself**
+1. Admin sessions needed no change to work on Vercel. Why?
+2. Why does the rate-limit increment have to be one SQL statement rather than a SELECT followed by an UPDATE?
+3. What would happen to customer emails if `notifyNewQuote` were not awaited?
+
+---
+
+## 26. Environments, platform limits and production settings
+
+The same code runs in two **environments**: development (your laptop) and production (Vercel). What differs is the *settings*, given as environment variables (chapter 7):
+
+| Setting | Development | Production (Vercel) |
+|---|---|---|
+| `DATABASE_URL` | local Postgres, in `server/.env` | Neon, typed into Vercel's Environment Variables page |
+| Cookies | not `Secure` (no HTTPS on localhost) | `Secure`: only sent over HTTPS |
+| `trust proxy` | off | on: Vercel's proxy tells us the visitor's real IP |
+| Emails | printed in the terminal | sent through Resend |
+
+[config.js](../server/src/config.js) decides which one we're in. We don't rely on someone remembering to set `NODE_ENV`, because Vercel always sets `VERCEL=1`:
+```js
+const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+```
+At start-up in production it warns about missing email settings, so a mistake shows up in the logs on the first request rather than weeks later when someone notices that no emails arrived.
+
+**Secrets never go in Git.** The production database password exists in exactly two places: Vercel's settings (for the live site) and `server/.env.production` on your laptop (for migrations and backups). `.gitignore` ignores every `.env.*` file.
+
+**Platform limits shape the design.** Vercel refuses any request body over **4.5 MB**, before our code even runs. Our old limit allowed 5 photos × 8 MB. Instead of hoping, we designed around it:
+- The browser shrinks each photo to 1600 px JPEG first ([client/src/lib/shrinkPhoto.js](../client/src/lib/shrinkPhoto.js)). A 6.7 MB test photo became 237 KB.
+- `photoRules.maxTotalBytes` (4 MB) is checked in the browser *and* on the server ([uploads/receive.js](../server/src/uploads/receive.js)), so the customer gets a clear message instead of Vercel's bare error.
+- The server still opens and re-encodes every photo (chapter 20). The browser's shrinking is a convenience, never a security check.
+
+**Security headers for pages, too.** Locally, `helmet` adds security headers to API responses. On Vercel the website pages are served by Vercel's CDN, not by Express, so [vercel.json](../vercel.json) adds the same headers (Content-Security-Policy, HSTS, nosniff…) to every response. During the private preview it also adds `X-Robots-Tag: noindex`, which tells search engines not to list the site yet.
+
+**Common mistakes**
+- Using the development database by accident in production (or the reverse). Two separate env files make it obvious which one you're using.
+- Discovering a platform limit after launch, when customers' uploads start failing.
+- Setting security headers only in Express when the pages aren't served by Express.
+
+**Check yourself**
+1. Why does the server keep checking photo size and contents if the browser already shrinks them?
+2. Where does the production database password live? Where must it never be?
+3. What does `X-Robots-Tag: noindex` do, and why do we remove it at launch?
+
+---
+
+## 27. Backups you have actually restored
+
+A **backup** is a copy of the data you can go back to. Things it protects against: a bad migration, a mistaken delete, the hosting company losing data, or an account being locked.
+
+We have two layers:
+1. **Neon's built-in history**: on the free plan you can restore the database to an earlier moment within a short window (hours). Good for "I just broke something".
+2. **Our own copies** on your laptop: `npm run db:backup` runs `pg_dump` against the live database and saves `backups/8848-<date>.dump` ([scripts/backup.js](../server/src/scripts/backup.js)). These survive even if the Neon account disappears.
+
+**A backup you've never restored is only a hope.** So the guide includes restoring one into a throwaway local database and checking it has the quotes in it:
+```bash
+createdb restore_test
+pg_restore --no-owner --dbname=restore_test backups/8848-2026-12-11-10-00.dump
+psql restore_test -c "select count(*) from quote_requests"
+dropdb restore_test
+```
+
+**Backups contain customer data.** The `backups/` folder is gitignored, and the files deserve the same care as the database: keep them on an encrypted laptop, and delete old ones you no longer need.
+
+**Common mistakes**
+- Backups that silently stopped months ago. Put the backup in your calendar (weekly), and look at the file size.
+- Keeping the only copy in the same place as the data it protects.
+- Committing a backup file to Git.
+
+**Check yourself**
+1. Neon already keeps history. Why make our own copies too?
+2. What's the only way to know a backup works?
+
+---
+
 ## Glossary
 
 - **API:** the URLs your server answers (for example `POST /api/quotes`).
 - **Authentication / Authorization:** who you are / what you may do.
 - **CSRF:** another site tricking your browser into sending a request with your cookies.
 - **Endpoint / route:** one method + URL the server handles.
+- **Environment (dev / production):** the same code running with different settings in different places.
 - **Environment variable:** a setting given to the program from outside its code.
 - **EXIF:** metadata inside photos (camera, date, often GPS location).
 - **Hash:** one-way fingerprint of data. **Salt:** random data mixed in before hashing.
@@ -824,6 +931,11 @@ Tested: typing and changing several fields sent only a few requests, and the fin
 - **Pure function:** output depends only on input; no side effects.
 - **Race condition:** a bug where the result depends on which of two things finishes first.
 - **Rate limit:** cap on requests per client per time window.
+- **Serverless function:** code the platform starts on demand for each request, possibly as several short-lived copies.
+- **Stateless:** keeping nothing between requests in the app itself; everything lasting lives in the database or storage.
+- **Atomic:** happens all at once; nothing can happen in between.
+- **CDN:** servers around the world that deliver static files (our built website) quickly.
+- **Backup / restore:** saving a copy of the data / putting it back.
 - **Source of truth:** the one place that decides a value; everything else just displays it.
 - **Session:** the server's record that a browser is logged in.
 - **Transaction:** a group of database changes that all succeed or all roll back.

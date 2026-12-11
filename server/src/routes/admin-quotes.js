@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { photoIdParam, quoteIdParam, quoteListQuery, quoteStatusUpdate } from "@site/shared/admin.js";
 import { pool } from "../db.js";
-import { photoPath } from "../uploads/storage.js";
+import { readPhoto } from "../uploads/storage.js";
 import { requireAdmin } from "../auth/require-admin.js";
 
 export const adminQuotesRouter = Router();
@@ -88,17 +88,9 @@ adminQuotesRouter.get("/:id/photos/:photoId", async (req, res) => {
   const photoId = photoIdParam.safeParse(req.params.photoId);
   if (!id.success || !photoId.success) return res.status(404).json({ message: "Photo not found." });
 
-  // The photo must belong to THIS quote. The file path is built from the id in the
-  // database row, never from raw text in the URL.
-  const { rows } = await pool.query("select id from quote_photos where id = $1 and quote_id = $2", [
-    photoId.data,
-    id.data,
-  ]);
-  if (!rows[0]) return res.status(404).json({ message: "Photo not found." });
+  // The photo must belong to THIS quote: readPhoto checks both ids together (stops IDOR).
+  const data = await readPhoto(id.data, photoId.data);
+  if (!data) return res.status(404).json({ message: "Photo not found." });
 
-  res.sendFile(photoPath(rows[0].id), {
-    headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" },
-  }, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ message: "Photo not found." });
-  });
+  res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" }).send(data);
 });

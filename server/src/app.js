@@ -4,13 +4,14 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { pool } from "./db.js";
+import { config } from "./config.js";
 import { quotesRouter } from "./routes/quotes.js";
 import { adminRouter } from "./routes/admin.js";
 import { estimateRouter } from "./routes/estimate.js";
 
 export function createApp() {
   const app = express();
-  const isProd = process.env.NODE_ENV === "production";
+  const { isProd } = config;
 
   app.disable("x-powered-by");
   if (isProd) app.set("trust proxy", 1); // so rate limiting sees the real client IP behind a host's proxy

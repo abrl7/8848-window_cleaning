@@ -8,7 +8,10 @@
     "start": "NODE_ENV=production node --env-file-if-exists=.env src/index.js",
     "migrate": "node --env-file-if-exists=.env src/migrate.js",
     "test": "node --test",
-    "admin:create": "node --env-file-if-exists=.env src/scripts/create-admin.js"
+    "admin:create": "node --env-file-if-exists=.env src/scripts/create-admin.js",
+    "migrate:prod": "node --env-file=.env.production src/migrate.js",
+    "admin:create:prod": "node --env-file=.env.production src/scripts/create-admin.js",
+    "db:backup": "node --env-file=.env.production src/scripts/backup.js"
   },
   "dependencies": {
     "@site/shared": "*",

@@ -94,9 +94,14 @@ export function fieldErrors(zodError) {
 }
 
 // Photo upload rules. The browser uses them for friendly messages; the server enforces them.
+// The browser shrinks each photo (to maxSide pixels, as JPEG) before sending it, because
+// Vercel refuses any request bigger than 4.5 MB. The server still checks every byte.
 export const photoRules = {
   maxFiles: 5,
-  maxBytes: 8 * 1024 * 1024, // 8 MB per photo (a phone photo is usually 2–5 MB)
+  maxPickBytes: 30 * 1024 * 1024, // largest original the picker accepts (before shrinking)
+  maxSide: 1600, // longest side after shrinking, in pixels: plenty to judge windows
+  maxBytes: 3 * 1024 * 1024, // per photo as sent (a shrunk photo is usually 200–600 KB)
+  maxTotalBytes: 4 * 1024 * 1024, // all photos together, safely under Vercel's 4.5 MB
   // What the file picker offers. The server ignores this and checks the actual file contents.
   accept: "image/jpeg,image/png,image/webp,image/heic,image/heif",
 };

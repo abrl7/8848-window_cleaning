@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { fieldErrors, quoteSchema } from "@site/shared/quote.js";
 import { site } from "@site/shared/site.js";
 import { pool } from "../db.js";
@@ -8,17 +7,17 @@ import { notifyNewQuote } from "../email/notify.js";
 import { estimate } from "../pricing/estimate.js";
 import { receivePhotos } from "../uploads/receive.js";
 import { PhotoError, processPhoto } from "../uploads/process.js";
-import { deletePhoto, savePhoto } from "../uploads/storage.js";
+import { insertPhoto } from "../uploads/storage.js";
+import { limiter as makeLimiter } from "../security/rate-limit.js";
 
 export const quotesRouter = Router();
 
 // Public form, so limit how often one IP can submit.
-const limiter = rateLimit({
+const limiter = makeLimiter({
+  name: "quotes",
   windowMs: 15 * 60 * 1000,
   limit: 10,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: { message: `Too many requests. Please wait a few minutes, or call us at ${site.phone}.` },
+  message: `Too many requests. Please wait a few minutes, or call us at ${site.phone}.`,
 });
 
 // The form is sent as multipart/form-data: a "data" field holding the answers as JSON,
@@ -68,10 +67,7 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
 
   const client = await pool.connect();
   try {
-    // Files first, then the database rows in one transaction: either the quote and all
-    // its photos are saved, or nothing is (and the files are removed again below).
-    for (const photo of photos) await savePhoto(photo.id, photo.data);
-
+    // One transaction: either the quote and all its photos are saved, or nothing is.
     await client.query("begin");
     const { rows } = await client.query(
       `insert into quote_requests
@@ -105,21 +101,16 @@ quotesRouter.post("/", limiter, receivePhotos, async (req, res) => {
       ],
     );
     const id = rows[0].id;
-    for (const photo of photos) {
-      await client.query(
-        "insert into quote_photos (id, quote_id, width, height, size_bytes) values ($1, $2, $3, $4, $5)",
-        [photo.id, id, photo.width, photo.height, photo.size],
-      );
-    }
+    for (const photo of photos) await insertPhoto(client, id, photo);
     await client.query("commit");
 
-    // Not awaited on purpose: the customer gets their answer right away while the
-    // emails go out in the background. notifyNewQuote never throws.
-    notifyNewQuote(q, id, { photoCount: photos.length, estimate: est });
+    // Awaited on purpose. On Vercel a function can be frozen the moment it has answered,
+    // so work left running "in the background" might never finish. Waiting costs the
+    // customer about half a second. notifyNewQuote never throws.
+    await notifyNewQuote(q, id, { photoCount: photos.length, estimate: est });
     return res.status(201).json({ ok: true, id });
   } catch (err) {
     await client.query("rollback").catch(() => {});
-    await Promise.all(photos.map((p) => deletePhoto(p.id)));
     console.error("Failed to save quote request", err);
     return res
       .status(500)

@@ -72,6 +72,11 @@ export default function Quote() {
         return;
       }
       const result = await res.json().catch(() => ({}));
+      // 413 = too large. Vercel itself answers this (without our JSON) for requests over 4.5 MB.
+      if (res.status === 413 && !result.message) {
+        showProblem("Your photos are too large to send together. Remove one and try again.", { photos: "Too large together." });
+        return;
+      }
       showProblem(
         result.message ?? `We couldn't send your request. Please try again, or call us at ${site.phone}.`,
         result.errors ?? {},

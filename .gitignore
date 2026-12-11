@@ -16,3 +16,6 @@ _archive/
 
 # customer photos uploaded in development (private data)
 server/uploads/
+
+# database backups made by npm run db:backup (contain customer data)
+backups/

@@ -1,33 +1,55 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { photoRules } from "@site/shared/quote.js";
 import { cx, ui } from "../ui";
+import { shrinkPhoto } from "../lib/shrinkPhoto.js";
 
-const maxMb = photoRules.maxBytes / 1024 / 1024;
+const mb = (bytes) => Math.round(bytes / 1024 / 1024);
 
 /**
  * Optional photos for the quote form. Keeps the chosen files in React state
  * (so visitors can add a few at a time and remove one), with small previews.
- * These checks are only for friendly messages: the server checks every file again.
+ * Each photo is shrunk in the browser first (see lib/shrinkPhoto.js) so the upload stays
+ * under our hosting limit. These checks are only for friendly messages: the server checks every file again.
  */
 export default function PhotoPicker({ files, onChange, error }) {
   const inputRef = useRef(null);
   const [localError, setLocalError] = useState("");
+  const [preparing, setPreparing] = useState(false);
 
   // Preview URLs point at the files in the browser's memory. Free them when they're no longer shown.
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
-  function add(event) {
+  async function add(event) {
     const picked = [...event.target.files];
     event.target.value = ""; // so picking the same file again still triggers a change
-    const tooBig = picked.filter((f) => f.size > photoRules.maxBytes);
-    const ok = picked.filter((f) => f.size <= photoRules.maxBytes && f.type.startsWith("image/"));
-    const next = [...files, ...ok].slice(0, photoRules.maxFiles);
+    const problems = [];
+    const images = picked.filter((f) => f.type.startsWith("image/"));
+    if (images.length < picked.length) problems.push("Only photos can be attached.");
+    const tooBig = images.filter((f) => f.size > photoRules.maxPickBytes);
+    if (tooBig.length) problems.push(`${tooBig.map((f) => f.name).join(", ")}: too large (over ${mb(photoRules.maxPickBytes)} MB).`);
 
-    if (tooBig.length) setLocalError(`${tooBig.map((f) => f.name).join(", ")}: each photo must be under ${maxMb} MB.`);
-    else if (ok.length < picked.length) setLocalError("Only photos can be attached.");
-    else if (files.length + ok.length > photoRules.maxFiles) setLocalError(`You can attach up to ${photoRules.maxFiles} photos.`);
-    else setLocalError("");
+    setPreparing(true);
+    const next = [...files];
+    let total = files.reduce((sum, f) => sum + f.size, 0);
+    for (const original of images.filter((f) => f.size <= photoRules.maxPickBytes)) {
+      if (next.length >= photoRules.maxFiles) {
+        problems.push(`You can attach up to ${photoRules.maxFiles} photos.`);
+        break;
+      }
+      const photo = await shrinkPhoto(original);
+      if (photo.size > photoRules.maxBytes) {
+        problems.push(`${original.name}: we couldn't make this photo small enough. Try a JPEG or a screenshot of it.`);
+      } else if (total + photo.size > photoRules.maxTotalBytes) {
+        problems.push("That's as many photos as we can take in one request. Remove one to add another.");
+        break;
+      } else {
+        next.push(photo);
+        total += photo.size;
+      }
+    }
+    setPreparing(false);
+    setLocalError(problems.join(" "));
     onChange(next);
   }
 
@@ -65,7 +87,9 @@ export default function PhotoPicker({ files, onChange, error }) {
         </ul>
       )}
 
-      {files.length < photoRules.maxFiles && (
+      {preparing && <p className={cx(ui.text.small, "mt-3")}>Preparing your photos…</p>}
+
+      {!preparing && files.length < photoRules.maxFiles && (
         <>
           <input ref={inputRef} type="file" accept={photoRules.accept} multiple onChange={add} className="sr-only" id="photo-input" />
           <label

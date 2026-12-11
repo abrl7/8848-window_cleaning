@@ -1,6 +1,10 @@
 {
   "name": "window-cleaning-site",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "workspaces": [
     "shared",
     "server",
@@ -13,7 +17,10 @@
     "db:migrate": "npm run migrate -w server",
     "lint": "npm run lint -w client",
     "test": "npm test -w server",
-    "admin:create": "npm run admin:create -w server"
+    "admin:create": "npm run admin:create -w server",
+    "db:migrate:prod": "npm run migrate:prod -w server",
+    "admin:create:prod": "npm run admin:create:prod -w server",
+    "db:backup": "npm run db:backup -w server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

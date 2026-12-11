@@ -31,6 +31,13 @@ shared/   Content and quote validation used by both (site.js, quote.js)
 | `npm run lint` | Lints the React app |
 | `npm test` | Runs the server tests (Node's built-in test runner) |
 | `npm run admin:create` | Creates an admin account, or resets its password (asks in the terminal) |
+| `npm run db:migrate:prod` | Applies migrations to the **live** database (uses `server/.env.production`) |
+| `npm run admin:create:prod` | Creates or resets an admin account in the **live** database |
+| `npm run db:backup` | Saves a full copy of the live database to `backups/` (gitignored) |
+
+## Hosting
+
+The site runs on Vercel (private preview for now). Step-by-step setup: [docs/deploy-vercel.md](docs/deploy-vercel.md). `vercel.json` holds the build, routing and security-header settings; `api/index.js` is the backend's entry point there.
 
 ## Email
 
@@ -66,7 +73,8 @@ Sign in at `/admin` to see quote requests, filter them by status and update each
 - `shared/quote.js`: quote validation (Zod), including the Ontario postal-code check. The browser uses it for instant feedback; the API uses it again before saving.
 - `client/src/pages/`: one file per page. `client/src/router.jsx` lists the URLs.
 - `server/src/pricing/`: the price list (`rates.js`, **all prices are placeholders to confirm before launch**) and the estimate calculation. Each quote saves the estimate the customer saw.
-- `server/src/uploads/`: photo upload checks, re-encoding and storage. Photos are saved in `server/uploads/` (gitignored, private; set `UPLOADS_DIR` to change).
+- `server/src/uploads/`: photo upload checks, re-encoding and storage. Photos are stored in Postgres (`quote_photos.data`), never in a public folder. The browser shrinks them first (`client/src/lib/shrinkPhoto.js`) to fit Vercel's 4.5 MB request limit.
+- `server/src/security/rate-limit.js`: rate limiters, with counters shared in Postgres.
 - `server/src/routes/quotes.js`: quote endpoint. `server/migrations/`: database changes, applied in name order.
 
 ## Adding a database change

@@ -1,5 +1,4 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { loginSchema } from "@site/shared/admin.js";
 import { config } from "../config.js";
 import { pool } from "../db.js";
@@ -7,6 +6,7 @@ import { hashPassword, verifyPassword } from "../auth/password.js";
 import { requireAdmin } from "../auth/require-admin.js";
 import { SESSION_COOKIE, createSession, deleteSession, readCookie } from "../auth/sessions.js";
 import { adminQuotesRouter } from "./admin-quotes.js";
+import { limiter as makeLimiter } from "../security/rate-limit.js";
 
 export const adminRouter = Router();
 
@@ -29,13 +29,12 @@ adminRouter.use((req, res, next) => {
 });
 
 // Slow down password guessing: 5 failed attempts per 15 minutes per IP.
-const loginLimiter = rateLimit({
+const loginLimiter = makeLimiter({
+  name: "login",
   windowMs: 15 * 60 * 1000,
   limit: 5,
   skipSuccessfulRequests: true,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: { message: "Too many sign-in attempts. Try again in 15 minutes." },
+  message: "Too many sign-in attempts. Try again in 15 minutes.",
 });
 
 // Compared against when the email doesn't exist, so a wrong email takes as long as a

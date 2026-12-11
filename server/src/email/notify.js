@@ -10,7 +10,8 @@ export async function notifyNewQuote(quote, id, { photoCount = 0, estimate = nul
   const results = await Promise.allSettled([
     // Reply-To is the customer, so the owner can just hit "Reply".
     sendEmail({ to: config.email.businessTo, replyTo: quote.email, ...quoteAlertEmail(quote, id, { photoCount, estimate }) }),
-    sendEmail({ to: quote.email, ...customerConfirmationEmail(quote, estimate) }),
+    // The "from" address (e.g. quotes@yourdomain) has no inbox, so customer replies go to the business email.
+    sendEmail({ to: quote.email, replyTo: config.email.businessTo, ...customerConfirmationEmail(quote, estimate) }),
   ]);
 
   const labels = ["business alert", "customer confirmation"];
